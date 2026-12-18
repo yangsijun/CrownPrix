@@ -50,30 +50,30 @@ Race times and leaderboard data sync between Watch and iPhone via WatchConnectiv
 
 | | Circuit | Country |
 |---|---|---|
-| :australia: | Albert Park Circuit | Australia |
-| :cn: | Shanghai International Circuit | China |
-| :jp: | Suzuka International Racing Course | Japan |
-| :bahrain: | Bahrain International Circuit | Bahrain |
-| :saudi_arabia: | Jeddah Corniche Circuit | Saudi Arabia |
-| :us: | Miami International Autodrome | USA |
-| :canada: | Circuit Gilles Villeneuve | Canada |
-| :monaco: | Circuit de Monaco | Monaco |
-| :es: | Circuit de Barcelona-Catalunya | Spain |
-| :austria: | Red Bull Ring | Austria |
-| :gb: | Silverstone Circuit | UK |
-| :belgium: | Circuit de Spa-Francorchamps | Belgium |
-| :hungary: | Hungaroring | Hungary |
-| :netherlands: | Circuit Zandvoort | Netherlands |
-| :it: | Autodromo Nazionale Monza | Italy |
-| :es: | Circuito de Madring | Spain |
-| :azerbaijan: | Baku City Circuit | Azerbaijan |
-| :singapore: | Marina Bay Street Circuit | Singapore |
-| :us: | Circuit of the Americas | USA |
-| :mexico: | Autodromo Hermanos Rodriguez | Mexico |
-| :brazil: | Autodromo Jose Carlos Pace | Brazil |
-| :us: | Las Vegas Strip Circuit | USA |
-| :qatar: | Losail International Circuit | Qatar |
-| :united_arab_emirates: | Yas Marina Circuit | UAE |
+| :australia: | Melbourne | Australia |
+| :cn: | Shanghai | China |
+| :jp: | Mie | Japan |
+| :bahrain: | Sakhir | Bahrain |
+| :saudi_arabia: | Jeddah | Saudi Arabia |
+| :us: | Miami | USA |
+| :canada: | Montréal | Canada |
+| :monaco: | Monte Carlo | Monaco |
+| :es: | Barcelona | Spain |
+| :austria: | Spielberg | Austria |
+| :gb: | Northampton | UK |
+| :belgium: | Ardennes | Belgium |
+| :hungary: | Budapest | Hungary |
+| :netherlands: | North Holland | Netherlands |
+| :it: | Brianza | Italy |
+| :es: | Madrid | Spain |
+| :azerbaijan: | Baku | Azerbaijan |
+| :singapore: | Singapore | Singapore |
+| :us: | Austin | USA |
+| :mexico: | Mexico City | Mexico |
+| :brazil: | São Paulo | Brazil |
+| :us: | Las Vegas | USA |
+| :qatar: | Lusail | Qatar |
+| :united_arab_emirates: | Abu Dhabi | UAE |
 
 ## Requirements
 
