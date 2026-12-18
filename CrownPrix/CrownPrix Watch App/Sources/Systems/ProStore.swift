@@ -9,7 +9,7 @@ final class ProStore: ObservableObject {
     static let productID = "dev.sijun.crownprix.pro"
     private static let ownedKey = "pro.unlocked"
     private static let phoneKey = "pro.unlockedOnPhone"
-    private static let activeKey = "pro.active"
+    nonisolated private static let activeKey = "pro.active"
 
     /// isPro for code outside the main actor, such as SpriteKit setup.
     nonisolated static var isProCached: Bool {

@@ -4,7 +4,8 @@ import Foundation
 /// recorded, Pro or not, so analysis (and later the ghost car) works right
 /// after a purchase, including for laps driven before it.
 /// The iPhone app has an identical copy of this type: keep them in step.
-struct LapTrace: Codable, Identifiable, Equatable {
+// Plain data: encoded and decoded off the main actor.
+nonisolated struct LapTrace: Codable, Identifiable, Equatable {
     static let formatVersion = 1
 
     var version = LapTrace.formatVersion

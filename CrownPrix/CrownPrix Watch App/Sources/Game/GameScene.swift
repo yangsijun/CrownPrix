@@ -117,7 +117,7 @@ final class GameScene: SKScene, ObservableObject {
             )
             if let trace = self.lapRecorder?.finish(trackId: currentTrackId, lapTime: lapTime, sectorTimes: sectorTimes) {
                 // File work stays off the frame that shows the finish.
-                DispatchQueue.global(qos: .utility).async { LapTraceStore.record(trace) }
+                Task.detached(priority: .utility) { LapTraceStore.record(trace) }
             }
 
             self.onLapComplete?(data)

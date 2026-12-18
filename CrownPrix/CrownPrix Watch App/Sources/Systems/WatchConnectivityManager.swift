@@ -28,7 +28,8 @@ final class WatchConnectivityManager: NSObject, ObservableObject, WCSessionDeleg
         }
     }
 
-    func session(_ session: WCSession, didFinish fileTransfer: WCSessionFileTransfer, error: (any Error)?) {
+    // WatchConnectivity calls this on its own queue.
+    nonisolated func session(_ session: WCSession, didFinish fileTransfer: WCSessionFileTransfer, error: (any Error)?) {
         // Delete before returning, so a flush cannot resend a finished file.
         LapTraceStore.didFinish(fileTransfer, error: error)
     }

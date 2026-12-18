@@ -318,7 +318,7 @@ final class PhoneConnectivityManager: NSObject, ObservableObject, WCSessionDeleg
 
     /// Laps the watch recorded. The file is gone once this returns, so it is
     /// read here and stored on the main actor.
-    func session(_ session: WCSession, didReceive file: WCSessionFile) {
+    nonisolated func session(_ session: WCSession, didReceive file: WCSessionFile) {
         guard file.metadata?["type"] as? String == "lapTrace",
               let data = try? Data(contentsOf: file.fileURL),
               let trace = try? JSONDecoder().decode(LapTrace.self, from: data) else { return }

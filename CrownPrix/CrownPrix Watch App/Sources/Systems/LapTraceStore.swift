@@ -4,7 +4,8 @@ import WatchConnectivity
 /// Keeps each track's fastest trace on the watch (for the ghost car) and
 /// sends every trace to the iPhone. Unsent traces wait in an outbox folder
 /// until WatchConnectivity confirms the transfer.
-enum LapTraceStore {
+// File and WCSession work only, so it runs off the main actor.
+nonisolated enum LapTraceStore {
     static func record(_ trace: LapTrace) {
         saveIfFastest(trace)
         do {
