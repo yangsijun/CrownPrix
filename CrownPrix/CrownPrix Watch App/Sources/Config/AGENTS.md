@@ -10,7 +10,7 @@ Centralized game constants and per-track configuration. All tunable parameters l
 
 | File | Description |
 |------|-------------|
-| `GameConfig.swift` | All game constants: steering (maxTurnRate, smoothSpeed, deadZone, curveExponent), speed (max 180, min 70, accel 150), track (roadHalfWidth 16, collisionHalfWidth 20, targetSize 2000, pointCount 800), camera (scale 0.45, lookAhead 36), timing (30 FPS), display (speedScale 12.0) |
+| `GameConfig.swift` | All game constants: steering (maxTurnRate, smoothSpeed, deadZone, curveExponent), speed (max 228, min 89, accel 190), track (roadHalfWidth 16, collisionHalfWidth 20, unitsPerMetre 1.65, pointCount 800), camera (scale 0.45, lookAhead 36), timing (30 FPS), display (speedScale 12.0) |
 | `SectorConfig.swift` | Per-track sector boundaries as fractional positions (sector1End, sector2End) and start offsets for all 24+1 tracks; converts to segment indices via `boundaries(trackId:segmentCount:)` |
 
 ## For AI Agents
@@ -20,7 +20,7 @@ Centralized game constants and per-track configuration. All tunable parameters l
 - `SectorConfig` defines where each track's 3 sectors begin/end as fractions (0.0–1.0) of the total track length
 - `SectorConfig.startOffset` shifts the start/finish line position (e.g., monaco=0.26, baku=0.94)
 - After changing any constant, run QA tests to validate GameConfig bounds and pipeline tests for track geometry
-- Constants are tuned for 2000-unit track coordinate space
+- Constants are in game units; tracks are 1.65 units per real metre
 
 ### Testing Requirements
 - `QATests` validates GameConfig sanity: speed/turn/width/scale bounds checking

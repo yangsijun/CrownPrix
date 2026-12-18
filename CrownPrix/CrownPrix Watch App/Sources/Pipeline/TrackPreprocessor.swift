@@ -162,11 +162,7 @@ enum TrackPreprocessor {
 
         let centerX = (minX + maxX) / 2
         let centerY = (minY + maxY) / 2
-        let maxDim = max(maxX - minX, maxY - minY)
-
-        guard maxDim > 0 else { return points }
-
-        let scale = GameConfig.targetTrackSize / maxDim
+        let scale = GameConfig.unitsPerMetre
 
         return points.map { pt in
             TrackPoint(x: (pt.x - centerX) * scale, y: (pt.y - centerY) * scale)

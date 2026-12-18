@@ -147,11 +147,11 @@ final class TrackPipelineTests: XCTestCase {
             let bboxCenterY = (ys.min()! + ys.max()!) / 2
             XCTAssertLessThan(abs(bboxCenterX), 1.0, "\(metadata.id): bounding box centerX not at origin")
             XCTAssertLessThan(abs(bboxCenterY), 1.0, "\(metadata.id): bounding box centerY not at origin")
-            let bboxWidth = xs.max()! - xs.min()!
-            let bboxHeight = ys.max()! - ys.min()!
-            let maxDim = max(bboxWidth, bboxHeight)
-            // targetTrackSize = 2000; max dimension should match after normalization
-            XCTAssertEqual(maxDim, GameConfig.targetTrackSize, accuracy: 1.0, "\(metadata.id): max dimension not normalized")
+            // SVGs are in metres; the game length follows the real lap length
+            // (smoothing trims a little off the corners).
+            let metres = trackData.totalLength / GameConfig.unitsPerMetre
+            XCTAssertGreaterThan(metres, 3_000, "\(metadata.id): lap shorter than any real circuit")
+            XCTAssertLessThan(metres, 7_100, "\(metadata.id): lap longer than any real circuit")
         }
     }
 
@@ -234,7 +234,7 @@ final class TrackPipelineTests: XCTestCase {
 
     // WARNING: This regenerates every preprocessed track JSON from SVG. It will
     // OVERWRITE manually-authored fields such as `innerBarriers` (currently in
-    // monaco.json and gillesvilleneuve.json). If you run with GENERATE_TRACKS=1
+    // monaco.json). If you run with GENERATE_TRACKS=1
     // after a track SVG changes, you must re-add the authored innerBarriers
     // (recompute via `scripts/validate_barrier.py --regen`, then confirm all
     // tracks are clean with `scripts/find_shortcuts.py`).

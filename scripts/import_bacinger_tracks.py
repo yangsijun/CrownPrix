@@ -121,6 +121,7 @@ def fit(old, new):
 
 
 MIN_GAP_UNITS = 44.0
+UNITS_PER_METRE = 1.65  # GameConfig.unitsPerMetre
 
 
 def game_gap(poly, tid):
@@ -128,7 +129,7 @@ def game_gap(poly, tid):
     p, _ = resample(poly, 800)
     for _ in range(3):
         p = sum(np.roll(p, k, axis=0) for k in range(-2, 3)) / 5
-    p = (p - (p.min(0) + p.max(0)) / 2) * 2000 / (p.max(0) - p.min(0)).max()
+    p = (p - (p.min(0) + p.max(0)) / 2) * UNITS_PER_METRE
     prs = cKDTree(p).query_pairs(120, output_type="ndarray")
     sep = np.abs(prs[:, 0] - prs[:, 1]); sep = np.minimum(sep, 800 - sep)
     prs = prs[sep >= 40]
@@ -221,7 +222,7 @@ def main():
 
         # Pull apart stretches that sit closer than the game can draw.
         span = (seq.max(0) - seq.min(0)).max()
-        T = MIN_GAP_UNITS * span / 2000.0
+        T = MIN_GAP_UNITS / UNITS_PER_METRE
         seqw, moved = widen(seq, T, skip=int(m * 40 / 800), crossing=(tid == "suzuka"))
         cum = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(np.vstack([seqw, seqw[:1]]), axis=0), axis=1))])
         Lw = cum[-1]

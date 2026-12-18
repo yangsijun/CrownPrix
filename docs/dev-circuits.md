@@ -36,14 +36,24 @@ which the previous layouts followed: `ROTATION` in the script holds the angle
 (degrees anticlockwise from north up) measured against the previous game
 track. Monaco, Miami, Imola and Sepang were already north up. Istanbul stays
 north up: the previous Istanbul was a mirror image, so its angle says
-nothing. Rotating changes the 2000-unit normalisation, so lap lengths in game
-units, and lap times, change with it (Hungaroring and Jeddah about +25%,
-Barcelona about -13%).
+nothing.
+
+## Scale
+
+The SVGs are in metres and every circuit is scaled by the same
+`GameConfig.unitsPerMetre` (1.65), so a lap is as long in the game as its
+real lap relative to the others: Spa is about twice Monaco. Before 3.0.0
+each circuit was stretched until its longest side was 2000 units, which
+made Monaco as long as Spa. The car speeds were raised 1.27 times with the
+scale, so the average lap takes about as long as it did then; short
+circuits now take less time and long ones more.
 
 Stretches closer than 44 game units to another part of the lap are pushed
 apart so the road does not draw on top of itself: Baku's old town against
 the main straight (up to 19 m), Jeddah (16 m), Canada (8 m), Monaco and
-Miami (4 m). Suzuka's crossover is left alone.
+Miami (4 m). Suzuka's crossover is left alone. At the real-length scale
+Monaco was pushed apart another 2.7 m, and its Loews hairpin arms 3.8 m, so
+its inner barriers stay off the road.
 
 ## Timing and sector lines
 
@@ -76,8 +86,9 @@ Existing geometry and runtime-loading tests also cover the three circuits.
 
 Use the existing `testGeneratePreprocessedJSON` test with `GENERATE_TRACKS=1`
 to regenerate data after changing an SVG. That test rewrites **all** tracks:
-regenerate the authored `innerBarriers` in Monaco and Canada with
-`scripts/validate_barrier.py <track.json> --regen` and add them back to the
-JSON. Run `scripts/find_shortcuts.py` after geometry changes; with the
-bacinger geometry no other circuit needs inner barriers at the current road
-width and collision settings.
+put Monaco's authored `innerBarriers` back (carry the previous ones across
+with the outline, or compute new ones with
+`scripts/validate_barrier.py <track.json> --regen`) and check them with
+`scripts/validate_barrier.py` and `scripts/find_shortcuts.py`, which is the
+authoritative check. At the current scale no other circuit needs inner
+barriers.

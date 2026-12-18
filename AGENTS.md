@@ -40,7 +40,7 @@ A Formula 1 racing game for Apple Watch with an iOS companion app. Players steer
 - Singletons for cross-view managers (`GameCenterManager.shared`, `WatchConnectivityManager.shared`)
 - Namespace enums for stateless utilities (`TimeFormatter`, `TrackRegistry`, `GameConfig`)
 - Final classes for stateful game systems (`PhysicsEngine`, `CollisionSystem`, `SectorDetector`)
-- All tracks normalized to 2000-unit coordinate space with 800 sample points
+- All tracks at real length (1.65 game units per metre) with 800 sample points
 
 ## Dependencies
 
