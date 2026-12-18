@@ -10,7 +10,6 @@ enum AppScreen {
 
 struct ContentView: View {
     @State private var screen: AppScreen = .home
-    @State private var lastTrackId: String?
     @State private var lastResultData: RaceCompletionData?
     @State private var scoreSubmissionTask: Task<Void, Never>?
     /// Set when the track list is opened from a result, so it can wait for
@@ -30,7 +29,6 @@ struct ContentView: View {
 
                 NavigationStack {
                     RankingsListView(onStartRace: { trackId in
-                        lastTrackId = trackId
                         screen = .race(trackId: trackId)
                     })
                 }
@@ -46,11 +44,9 @@ struct ContentView: View {
                 TrackSelectView(
                     onTrackSelected: { metadata in
                         rankRefresh = nil
-                        lastTrackId = metadata.id
                         screen = .race(trackId: metadata.id)
                     },
                     onBack: { screen = .home },
-                    initialTrackId: lastTrackId,
                     pendingSubmission: rankRefresh == nil ? nil : scoreSubmissionTask,
                     submittedTrackId: rankRefresh?.trackId,
                     submittedLapTime: rankRefresh?.lapTime
@@ -63,6 +59,7 @@ struct ContentView: View {
                 onLapComplete: { data in screen = .result(data: data) },
                 onDNF: { screen = .trackSelect }
             )
+            .onAppear { PersistenceManager.noteRecentTrack(trackId) }
 
         case .result(let data):
             ResultView(

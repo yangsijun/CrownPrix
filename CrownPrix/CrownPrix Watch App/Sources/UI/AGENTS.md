@@ -11,7 +11,7 @@ SwiftUI views for the watchOS app covering the full user journey: home screen, t
 | File | Description |
 |------|-------------|
 | `HomeView.swift` | Title screen with "Crown Prix" branding, Game Center auth reminder, and START button |
-| `TrackSelectView.swift` | Vertical-paging TabView of all tracks: SVG outline with direction arrow, name (MarqueeText), country, best time, rank color |
+| `TrackSelectView.swift` | Sectioned List of tracks (Recent, Championship, Pro): outline, name, best time, rank; a row pushes the track card with the RACE button |
 | `RaceView.swift` | SpriteView wrapper for GameScene: Digital Crown rotation binding (-1 to 1), long-press pause/retire (0.5s), onLapComplete callback |
 | `ResultView.swift` | Post-race: large lap time, 3 sector cards with color backgrounds, P1/personal-best comparison with ±gap, retry/tracks/rankings buttons |
 | `LeaderboardView.swift` | Top 10 leaderboard entries with local player highlight, purple sector records section (3 sectors), loading/error states |

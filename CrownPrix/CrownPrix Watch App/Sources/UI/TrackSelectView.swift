@@ -3,7 +3,6 @@ import SwiftUI
 struct TrackSelectView: View {
     var onTrackSelected: (TrackMetadata) -> Void
     var onBack: (() -> Void)? = nil
-    var initialTrackId: String? = nil
     /// The race just finished, if the player came here from its result:
     /// that track's rank is read only after its score submission ends.
     var pendingSubmission: Task<Void, Never>? = nil
@@ -12,7 +11,9 @@ struct TrackSelectView: View {
 
     private let tracks = TrackRegistry.allTracks
     @State private var trackDataCache: [String: TrackData] = [:]
-    @State private var selectedTrackId: String?
+    /// The track whose card is pushed over the list.
+    @State private var detailTrackId: String?
+    @State private var recentTrackIds = PersistenceManager.recentTrackIds()
     @State private var bestTimes: [String: TimeInterval] = [:]
     @State private var localRanks: [String: Int] = PersistenceManager.cachedRanks()
     @State private var carColor = CarStyle.active.body
@@ -20,15 +21,32 @@ struct TrackSelectView: View {
     @ObservedObject private var pro = ProStore.shared
 
     var body: some View {
-        TabView(selection: $selectedTrackId) {
-            ForEach(tracks) { metadata in
-                trackCard(metadata)
-                    .tag(Optional(metadata.id))
+        List {
+            if !recentTracks.isEmpty {
+                Section("Recent") {
+                    ForEach(recentTracks) { trackRow($0) }
+                }
+            }
+            Section("Championship") {
+                ForEach(TrackRegistry.championshipTracks) { trackRow($0) }
+            }
+            Section("Pro") {
+                ForEach(tracks.filter(\.isPro)) { trackRow($0) }
+            }
+            #if DEBUG
+            Section("Development") {
+                ForEach(tracks.filter { TrackRegistry.isDevelopmentTrack($0.id) }) { trackRow($0) }
+            }
+            #endif
+        }
+        .navigationTitle("Circuits")
+        .navigationDestination(item: $detailTrackId) { id in
+            if let metadata = TrackRegistry.track(byId: id) {
+                trackDetail(metadata)
             }
         }
-        .tabViewStyle(.verticalPage)
         .onAppear {
-            if selectedTrackId == nil { selectedTrackId = initialTrackId ?? tracks.first?.id }
+            recentTrackIds = PersistenceManager.recentTrackIds()
             loadAllTrackData()
             loadLocalBestTimes()
         }
@@ -40,26 +58,6 @@ struct TrackSelectView: View {
                     Button(action: onBack) { Image(systemName: "chevron.backward") }
                 }
             }
-            ToolbarItem(placement: .confirmationAction) {
-                Button {
-                    if let id = selectedTrackId, let meta = TrackRegistry.track(byId: id) {
-                        if isLocked(meta) {
-                            showingPro = true
-                        } else {
-                            onTrackSelected(meta)
-                        }
-                    }
-                } label: {
-                    if let id = selectedTrackId, let meta = TrackRegistry.track(byId: id), isLocked(meta) {
-                        Image(systemName: "lock.fill")
-                            .foregroundStyle(.red)
-                    } else {
-                        Text("RACE")
-                            .foregroundStyle(.red)
-                            .bold()
-                    }
-                }
-            }
         }
         .sheet(isPresented: $showingPro) {
             NavigationStack { ProView() }
@@ -67,6 +65,78 @@ struct TrackSelectView: View {
         .onChange(of: pro.isPro) { _, unlocked in
             if unlocked { showingPro = false }
         }
+    }
+
+    private var recentTracks: [TrackMetadata] {
+        recentTrackIds.compactMap { TrackRegistry.track(byId: $0) }
+    }
+
+    private func trackRow(_ metadata: TrackMetadata) -> some View {
+        Button { detailTrackId = metadata.id } label: {
+            HStack(spacing: 8) {
+                Group {
+                    if let data = trackDataCache[metadata.id] {
+                        trackOutline(data, box: 32)
+                    } else {
+                        Color.clear
+                    }
+                }
+                .frame(width: 32, height: 32)
+
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 3) {
+                        Text(metadata.displayName)
+                            .font(.system(.body, weight: .semibold))
+                            .lineLimit(1)
+                        if metadata.isPro {
+                            Image(systemName: isLocked(metadata) ? "lock.fill" : "crown.fill")
+                                .font(.caption2)
+                                .foregroundStyle(.red)
+                        }
+                    }
+                    HStack(spacing: 4) {
+                        Text(metadata.flag)
+                        if let best = bestTimes[metadata.id] {
+                            Text(TimeFormatter.format(best))
+                                .foregroundStyle(.yellow)
+                            if let rank = localRanks[metadata.id] {
+                                Text("P\(rank)")
+                                    .foregroundStyle(rankColor(for: rank))
+                            }
+                        } else {
+                            Text("—")
+                                .foregroundStyle(.tertiary)
+                        }
+                    }
+                    .font(.system(.caption2, design: .monospaced))
+                    .lineLimit(1)
+                }
+            }
+        }
+    }
+
+    private func trackDetail(_ metadata: TrackMetadata) -> some View {
+        trackCard(metadata)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button {
+                        if isLocked(metadata) {
+                            showingPro = true
+                        } else {
+                            onTrackSelected(metadata)
+                        }
+                    } label: {
+                        if isLocked(metadata) {
+                            Image(systemName: "lock.fill")
+                                .foregroundStyle(.red)
+                        } else {
+                            Text("RACE")
+                                .foregroundStyle(.red)
+                                .bold()
+                        }
+                    }
+                }
+            }
     }
 
     private func isLocked(_ metadata: TrackMetadata) -> Bool {
@@ -77,7 +147,7 @@ struct TrackSelectView: View {
     private func trackCard(_ metadata: TrackMetadata) -> some View {
         VStack(spacing: 8) {
             if let data = trackDataCache[metadata.id] {
-                trackOutline(data)
+                trackOutline(data, box: 80)
                     .frame(width: 70, height: 70)
             } else {
                 Color.clear.frame(width: 70, height: 70)
@@ -115,7 +185,8 @@ struct TrackSelectView: View {
         }
     }
 
-    private func trackOutline(_ data: TrackData) -> some View {
+    /// Outline drawn to fit a `box`-point square, with the start arrow.
+    private func trackOutline(_ data: TrackData, box: CGFloat) -> some View {
         let points = data.points
         let step = max(1, points.count / 80)
         let sampled = stride(from: 0, to: points.count, by: step).map { points[$0] }
@@ -129,12 +200,13 @@ struct TrackSelectView: View {
 
         let bboxW = maxX - minX
         let bboxH = maxY - minY
-        let scale = min(76 / max(bboxW, 1), 76 / max(bboxH, 1))
+        let fit = box * 0.95
+        let scale = min(fit / max(bboxW, 1), fit / max(bboxH, 1))
         let cx = (minX + maxX) / 2
         let cy = (minY + maxY) / 2
 
         func project(_ pt: TrackPoint) -> CGPoint {
-            CGPoint(x: (pt.x - cx) * scale + 40, y: 40 - (pt.y - cy) * scale)
+            CGPoint(x: (pt.x - cx) * scale + box / 2, y: box / 2 - (pt.y - cy) * scale)
         }
 
         let startPos = project(points[0])
@@ -144,8 +216,9 @@ struct TrackSelectView: View {
         let len = sqrt(dx * dx + dy * dy)
         let nx = len > 0 ? dx / len : 1
         let ny = len > 0 ? dy / len : 0
-        let arrowLen: CGFloat = 6
-        let arrowWidth: CGFloat = 3
+        let k = max(box / 80, 0.6)
+        let arrowLen: CGFloat = 6 * k
+        let arrowWidth: CGFloat = 3 * k
 
         let tipX = startPos.x + nx * arrowLen
         let tipY = startPos.y + ny * arrowLen
@@ -164,7 +237,7 @@ struct TrackSelectView: View {
                     }
                     path.closeSubpath()
                 }
-                .stroke(Color.gray, lineWidth: 1.5)
+                .stroke(Color.gray, lineWidth: box < 50 ? 1.2 : 1.5)
 
                 Path { path in
                     path.move(to: CGPoint(x: tipX, y: tipY))
@@ -176,7 +249,7 @@ struct TrackSelectView: View {
 
                 Circle()
                     .fill(carColor.swiftUIColor)
-                    .frame(width: 4, height: 4)
+                    .frame(width: 4 * k, height: 4 * k)
                     .position(startPos)
             }
         )

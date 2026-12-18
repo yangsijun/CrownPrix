@@ -173,6 +173,15 @@ final class QATests: XCTestCase {
 
     /// The track list shows the last known rank at once; nil means no entry,
     /// and an account change must not leave the old player's ranks behind.
+    func testRecentTracksKeepThreeMostRecentFirst() {
+        UserDefaults.standard.removeObject(forKey: "recentTracks")
+        defer { UserDefaults.standard.removeObject(forKey: "recentTracks") }
+        for id in ["monza", "spa", "suzuka", "monaco", "spa"] {
+            PersistenceManager.noteRecentTrack(id)
+        }
+        XCTAssertEqual(PersistenceManager.recentTrackIds(), ["spa", "monaco", "suzuka"])
+    }
+
     func testCachedRanksUpdateRemoveAndClearOnAccountChange() {
         PersistenceManager.clearAllRecords()
         PersistenceManager.setCachedRank(7, trackId: "suzuka")

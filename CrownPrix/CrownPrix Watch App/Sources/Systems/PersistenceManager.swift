@@ -103,6 +103,20 @@ enum PersistenceManager {
         print("[Persist] cleared sector \(sector) record for \(trackId) (deleted server-side)")
     }
 
+    // MARK: - Recently raced tracks
+
+    private static let recentTracksKey = "recentTracks"
+
+    /// Up to three track ids, most recently raced first.
+    static func recentTrackIds() -> [String] {
+        UserDefaults.standard.stringArray(forKey: recentTracksKey) ?? []
+    }
+
+    static func noteRecentTrack(_ trackId: String) {
+        let ids = [trackId] + recentTrackIds().filter { $0 != trackId }
+        UserDefaults.standard.set(Array(ids.prefix(3)), forKey: recentTracksKey)
+    }
+
     // MARK: - Last known ranks
 
     private static let rankCacheKey = "rank.cache"
