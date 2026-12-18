@@ -173,6 +173,22 @@ final class QATests: XCTestCase {
 
     /// The track list shows the last known rank at once; nil means no entry,
     /// and an account change must not leave the old player's ranks behind.
+    func testTrackGeometryMigrationWipesRecordsOnce() {
+        let key = "trackGeometryVersion"
+        defer {
+            UserDefaults.standard.set(PersistenceManager.trackGeometryVersion, forKey: key)
+            PersistenceManager.clearAllRecords()
+        }
+        UserDefaults.standard.set(PersistenceManager.trackGeometryVersion - 1, forKey: key)
+        PersistenceManager.forceSetBestTime(trackId: "monza", time: 81.5)
+        PersistenceManager.migrateForTrackGeometry()
+        XCTAssertNil(PersistenceManager.getBestTime(trackId: "monza"))
+
+        PersistenceManager.forceSetBestTime(trackId: "monza", time: 80.5)
+        PersistenceManager.migrateForTrackGeometry()
+        XCTAssertEqual(PersistenceManager.getBestTime(trackId: "monza"), 80.5)
+    }
+
     func testRecentTracksKeepThreeMostRecentFirst() {
         UserDefaults.standard.removeObject(forKey: "recentTracks")
         defer { UserDefaults.standard.removeObject(forKey: "recentTracks") }

@@ -9,6 +9,7 @@ struct CrownPrix_Watch_AppApp: App {
             ContentView()
                 .onAppear {
                     PersistenceManager.migrateForLeaderboardGeneration()
+                    PersistenceManager.migrateForTrackGeometry()
                     PersistenceManager.cleanupInvalidRecords()
                     WatchConnectivityManager.shared.activate()
                     ProStore.shared.start()

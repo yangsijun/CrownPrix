@@ -158,6 +158,20 @@ enum PersistenceManager {
         print("[Persist] wiped local records for leaderboard generation \(LeaderboardIDs.generation)")
     }
 
+    /// Bumped when track geometry or timing lines change, so laps set on
+    /// the old layout leave the watch once. The boards were cleared at the
+    /// same time; a record the watch never saw confirmed would otherwise be
+    /// uploaded again by the next sync.
+    static let trackGeometryVersion = 2
+
+    static func migrateForTrackGeometry() {
+        let key = "trackGeometryVersion"
+        guard UserDefaults.standard.integer(forKey: key) < trackGeometryVersion else { return }
+        clearAllRecords()
+        UserDefaults.standard.set(trackGeometryVersion, forKey: key)
+        print("[Persist] wiped local records for track geometry \(trackGeometryVersion)")
+    }
+
     /// GameKit can report a phantom localPlayerEntry with score 0 on boards the
     /// player has never submitted to; syncs used to write that 0 into local
     /// storage, where it blocked real records. Runs every launch — cheap, and a
