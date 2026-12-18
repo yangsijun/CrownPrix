@@ -17,6 +17,7 @@ struct CrownPrix_Watch_AppApp: App {
         .onChange(of: scenePhase) {
             if scenePhase == .active {
                 WatchConnectivityManager.shared.requestAuthStatus()
+                Task { await ProStore.shared.refresh() }
             }
         }
     }

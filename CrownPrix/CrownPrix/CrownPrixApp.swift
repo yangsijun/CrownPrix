@@ -33,6 +33,9 @@ struct CrownPrixApp: App {
         .onChange(of: scenePhase) {
             if scenePhase == .active {
                 GameCenterManager.shared.authenticate()
+                // Purchases made on the watch or restored elsewhere land here,
+                // and the refreshed answer is relayed to the watch.
+                Task { await ProStore.shared.refresh() }
                 // Drain retry queue on each foreground activation
                 if gcManager.isAuthenticated {
                     Task { await SupabaseRetryQueue.shared.drain() }

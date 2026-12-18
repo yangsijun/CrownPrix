@@ -64,6 +64,11 @@ final class ProStore: ObservableObject {
     }
 
     func setOwnedOnPhone(_ value: Bool) {
+        // A freshly installed phone app can report false before its StoreKit
+        // has synced; check the watch's own entitlement before Pro is lost.
+        if !value && ownedOnPhone {
+            Task { await refresh() }
+        }
         ownedOnPhone = value
         UserDefaults.standard.set(value, forKey: Self.phoneKey)
         update()
