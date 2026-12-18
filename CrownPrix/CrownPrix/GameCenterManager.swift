@@ -235,8 +235,8 @@ final class GameCenterManager: ObservableObject {
     func calculateChampionship(topPerTrack: Int = 10) async -> ChampionshipResult {
         guard isAuthenticated else { return ChampionshipResult(standings: [], localPlayer: nil) }
 
-        let allLeaderboardIDs = TrackRegistry.competitiveTracks.map { $0.leaderboardId }
-        let trackByLeaderboard = Dictionary(uniqueKeysWithValues: TrackRegistry.competitiveTracks.map { ($0.leaderboardId, $0) })
+        let allLeaderboardIDs = TrackRegistry.championshipTracks.map { $0.leaderboardId }
+        let trackByLeaderboard = Dictionary(uniqueKeysWithValues: TrackRegistry.championshipTracks.map { ($0.leaderboardId, $0) })
         let localName = GKLocalPlayer.local.displayName
 
         // playerName -> [TrackResult]

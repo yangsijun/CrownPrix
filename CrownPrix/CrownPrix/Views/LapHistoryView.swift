@@ -1,0 +1,105 @@
+import SwiftUI
+
+/// Pro: every lap driven on a track, with a link to its analysis.
+/// Laps are recorded for everyone, so the history is complete on purchase.
+struct LapHistoryView: View {
+    let trackId: String
+    let trackName: String
+
+    @ObservedObject private var store = LapStore.shared
+    @ObservedObject private var pro = ProStore.shared
+
+    var body: some View {
+        let laps = store.laps(for: trackId)
+        Group {
+            if !pro.isPro {
+                locked(lapCount: laps.count)
+            } else if laps.isEmpty {
+                ContentUnavailableView(
+                    "No Laps Yet",
+                    systemImage: "stopwatch",
+                    description: Text("Laps you finish on your Apple Watch appear here.")
+                )
+            } else {
+                list(laps)
+            }
+        }
+        .navigationTitle(trackName)
+    }
+
+    private func list(_ laps: [LapTrace]) -> some View {
+        let fastest = store.fastestLap(for: trackId)
+        return List {
+            Section {
+                ForEach(laps) { lap in
+                    NavigationLink {
+                        LapAnalysisView(lap: lap, trackName: trackName)
+                    } label: {
+                        row(lap, fastest: fastest)
+                    }
+                }
+            } header: {
+                Text("My Laps")
+            } footer: {
+                Text("\(laps.count) laps")
+            }
+        }
+    }
+
+    private func row(_ lap: LapTrace, fastest: LapTrace?) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(TimeFormatter.format(lap.lapTime))
+                    .font(.system(.body, design: .monospaced, weight: .semibold))
+                Text(lap.date, format: .dateTime.month().day().hour().minute())
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            if let fastest {
+                if fastest.id == lap.id {
+                    Text("BEST")
+                        .font(.system(.caption, design: .monospaced, weight: .bold))
+                        .foregroundStyle(.purple)
+                } else {
+                    Text(GapFormatter.format(lap.lapTime - fastest.lapTime))
+                        .font(.system(.caption, design: .monospaced))
+                        .foregroundStyle(.red)
+                }
+            }
+        }
+    }
+
+    private func locked(lapCount: Int) -> some View {
+        List {
+            Section {
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("Lap Analysis", systemImage: "map")
+                        .font(.headline)
+                    Text("See every lap you drive here, and where on the track you gain or lose time against your best.")
+                        .foregroundStyle(.secondary)
+                    if lapCount > 0 {
+                        Text("\(lapCount) laps already saved")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+            Section {
+                NavigationLink {
+                    ProView()
+                } label: {
+                    Label("Unlock with Crown Prix Pro", systemImage: "crown.fill")
+                        .foregroundStyle(.red)
+                }
+            }
+        }
+    }
+}
+
+enum GapFormatter {
+    /// "+0.412" / "-1.205"
+    static func format(_ gap: Double) -> String {
+        String(format: "%+.3f", gap)
+    }
+}

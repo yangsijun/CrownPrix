@@ -20,7 +20,7 @@ enum TrackRegistry {
             TrackMetadata(id: "monaco", displayName: "Monte Carlo", country: "Monaco", flag: "🇲🇨",
                           svgFilename: "RaceCircuitMonaco", racingDirectionReversed: false),
             TrackMetadata(id: "catalunya", displayName: "Barcelona (Catalunya)", country: "Spain", flag: "🇪🇸",
-                          svgFilename: "RaceCircuitCatalunya", racingDirectionReversed: false),
+                          svgFilename: "RaceCircuitCatalunya", racingDirectionReversed: false, isPro: true),
             TrackMetadata(id: "redbull", displayName: "Spielberg", country: "Austria", flag: "🇦🇹",
                           svgFilename: "RaceCircuitRedBull", racingDirectionReversed: false),
             TrackMetadata(id: "silverstone", displayName: "Northampton", country: "UK", flag: "🇬🇧",
@@ -30,7 +30,7 @@ enum TrackRegistry {
             TrackMetadata(id: "hungaroring", displayName: "Budapest", country: "Hungary", flag: "🇭🇺",
                           svgFilename: "RaceCircuitHungaroring", racingDirectionReversed: false),
             TrackMetadata(id: "zandvoort", displayName: "North Holland", country: "Netherlands", flag: "🇳🇱",
-                          svgFilename: "RaceCircuitZandvoort", racingDirectionReversed: false),
+                          svgFilename: "RaceCircuitZandvoort", racingDirectionReversed: false, isPro: true),
             TrackMetadata(id: "monza", displayName: "Brianza", country: "Italy", flag: "🇮🇹",
                           svgFilename: "RaceCircuitMonza", racingDirectionReversed: false),
             TrackMetadata(id: "madring", displayName: "Madrid", country: "Spain", flag: "🇪🇸",
@@ -51,16 +51,16 @@ enum TrackRegistry {
                           svgFilename: "RaceCircuitLosail", racingDirectionReversed: false),
             TrackMetadata(id: "abudhabi", displayName: "Abu Dhabi", country: "UAE", flag: "🇦🇪",
                           svgFilename: "RaceCircuitAbuDhabi", racingDirectionReversed: false),
-        ]
-        #if DEBUG
-        tracks.append(contentsOf: [
-            TrackMetadata(id: "sepang", displayName: "Kuala Lumpur (Sepang)", country: "Malaysia", flag: "🇲🇾",
-                          svgFilename: "RaceCircuitSepang", racingDirectionReversed: false),
-            TrackMetadata(id: "imola", displayName: "Bologna", country: "Italy", flag: "🇮🇹",
-                          svgFilename: "RaceCircuitImola", racingDirectionReversed: false),
             TrackMetadata(id: "portimao", displayName: "Portimão", country: "Portugal", flag: "🇵🇹",
                           svgFilename: "RaceCircuitPortimao", racingDirectionReversed: false),
-        ])
+            TrackMetadata(id: "istanbul", displayName: "Istanbul", country: "Türkiye", flag: "🇹🇷",
+                          svgFilename: "RaceCircuitIstanbul", racingDirectionReversed: false),
+            TrackMetadata(id: "sepang", displayName: "Kuala Lumpur (Sepang)", country: "Malaysia", flag: "🇲🇾",
+                          svgFilename: "RaceCircuitSepang", racingDirectionReversed: false, isPro: true),
+            TrackMetadata(id: "imola", displayName: "Bologna", country: "Italy", flag: "🇮🇹",
+                          svgFilename: "RaceCircuitImola", racingDirectionReversed: false, isPro: true),
+        ]
+        #if DEBUG
         tracks.insert(TrackMetadata(
             id: "dev",
             displayName: "Dev Circuit",
@@ -74,7 +74,7 @@ enum TrackRegistry {
     }()
 
     // Keep these IDs isolated even when a Release phone receives a Debug watch message.
-    private static let developmentTrackIDs: Set<String> = ["dev", "sepang", "imola", "portimao"]
+    private static let developmentTrackIDs: Set<String> = ["dev"]
 
     static func isDevelopmentTrack(_ id: String) -> Bool {
         developmentTrackIDs.contains(id)
@@ -89,6 +89,15 @@ enum TrackRegistry {
 
     static var competitiveTracks: [TrackMetadata] {
         allTracks.filter { !isDevelopmentTrack($0.id) }
+    }
+
+    /// The season calendar: competitive tracks that are not Pro.
+    static var championshipTracks: [TrackMetadata] {
+        competitiveTracks.filter { !$0.isPro }
+    }
+
+    static func countsForChampionship(_ id: String) -> Bool {
+        championshipTracks.contains { $0.id == id }
     }
 
     static func track(byId id: String) -> TrackMetadata? {

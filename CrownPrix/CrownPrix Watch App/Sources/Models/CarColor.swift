@@ -46,17 +46,4 @@ enum CarColor: String, CaseIterable, Identifiable {
         default: return false
         }
     }
-
-    private static let storageKey = "selectedCarColor"
-
-    static var saved: CarColor {
-        get {
-            guard let raw = UserDefaults.standard.string(forKey: storageKey),
-                  let color = CarColor(rawValue: raw) else { return .red }
-            return color
-        }
-        set {
-            UserDefaults.standard.set(newValue.rawValue, forKey: storageKey)
-        }
-    }
 }

@@ -15,6 +15,7 @@ final class GameScene: SKScene, ObservableObject {
     private var collisionSystem: CollisionSystem?
     private(set) var lapDetector: LapDetector?
     private var sectorDetector: SectorDetector?
+    private var lapRecorder: LapRecorder?
 
     private var raceCountdown: RaceCountdown?
     private var timerHUD: TimerHUD?
@@ -114,9 +115,15 @@ final class GameScene: SKScene, ObservableObject {
                 sectorColors: sectorColors,
                 previousBestLapTime: previousBest
             )
+            if let trace = self.lapRecorder?.finish(trackId: currentTrackId, lapTime: lapTime, sectorTimes: sectorTimes) {
+                // File work stays off the frame that shows the finish.
+                DispatchQueue.global(qos: .utility).async { LapTraceStore.record(trace) }
+            }
+
             self.onLapComplete?(data)
         }
         lapDetector = lap
+        lapRecorder = LapRecorder(pointCount: trackData.points.count)
 
         let sector = SectorDetector(trackId: currentTrackId, segmentCount: trackData.points.count)
         sector.onSectorComplete = { [weak self] sectorIndex, time, color in
@@ -135,6 +142,7 @@ final class GameScene: SKScene, ObservableObject {
         countdown.attachTo(camera: cam.uiNode)
         countdown.onCountdownComplete = { [weak self] in
             self?.lapDetector?.startRace()
+            self?.lapRecorder?.start()
             self?.sectorDetector?.startRace()
             self?.timerHUD?.start()
         }
@@ -214,6 +222,14 @@ final class GameScene: SKScene, ObservableObject {
         carNode?.zRotation = physics.carHeading
 
         timerHUD?.update(deltaTime: dt, speed: physics.currentSpeed)
+
+        if let timer = timerHUD {
+            lapRecorder?.update(
+                segmentIndex: collision.currentSegmentIndex,
+                time: timer.currentTime,
+                position: physics.carPosition
+            )
+        }
 
         lap.update(currentSegmentIndex: collision.currentSegmentIndex)
 

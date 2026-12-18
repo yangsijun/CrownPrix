@@ -11,12 +11,12 @@ enum TrackRegistry {
             TrackMetadata(id: "miami", displayName: "Miami", country: "USA", flag: "🇺🇸"),
             TrackMetadata(id: "gillesvilleneuve", displayName: "Montréal", country: "Canada", flag: "🇨🇦"),
             TrackMetadata(id: "monaco", displayName: "Monte Carlo", country: "Monaco", flag: "🇲🇨"),
-            TrackMetadata(id: "catalunya", displayName: "Barcelona (Catalunya)", country: "Spain", flag: "🇪🇸"),
+            TrackMetadata(id: "catalunya", displayName: "Barcelona (Catalunya)", country: "Spain", flag: "🇪🇸", isPro: true),
             TrackMetadata(id: "redbull", displayName: "Spielberg", country: "Austria", flag: "🇦🇹"),
             TrackMetadata(id: "silverstone", displayName: "Northampton", country: "UK", flag: "🇬🇧"),
             TrackMetadata(id: "spa", displayName: "Ardennes", country: "Belgium", flag: "🇧🇪"),
             TrackMetadata(id: "hungaroring", displayName: "Budapest", country: "Hungary", flag: "🇭🇺"),
-            TrackMetadata(id: "zandvoort", displayName: "North Holland", country: "Netherlands", flag: "🇳🇱"),
+            TrackMetadata(id: "zandvoort", displayName: "North Holland", country: "Netherlands", flag: "🇳🇱", isPro: true),
             TrackMetadata(id: "monza", displayName: "Brianza", country: "Italy", flag: "🇮🇹"),
             TrackMetadata(id: "madring", displayName: "Madrid", country: "Spain", flag: "🇪🇸"),
             TrackMetadata(id: "baku", displayName: "Baku", country: "Azerbaijan", flag: "🇦🇿"),
@@ -27,20 +27,19 @@ enum TrackRegistry {
             TrackMetadata(id: "lasvegas", displayName: "Las Vegas", country: "USA", flag: "🇺🇸"),
             TrackMetadata(id: "losail", displayName: "Lusail", country: "Qatar", flag: "🇶🇦"),
             TrackMetadata(id: "abudhabi", displayName: "Abu Dhabi", country: "UAE", flag: "🇦🇪"),
+            TrackMetadata(id: "portimao", displayName: "Portimão", country: "Portugal", flag: "🇵🇹"),
+            TrackMetadata(id: "istanbul", displayName: "Istanbul", country: "Türkiye", flag: "🇹🇷"),
+            TrackMetadata(id: "sepang", displayName: "Kuala Lumpur (Sepang)", country: "Malaysia", flag: "🇲🇾", isPro: true),
+            TrackMetadata(id: "imola", displayName: "Bologna", country: "Italy", flag: "🇮🇹", isPro: true),
         ]
         #if DEBUG
-        tracks.append(contentsOf: [
-            TrackMetadata(id: "sepang", displayName: "Kuala Lumpur (Sepang)", country: "Malaysia", flag: "🇲🇾"),
-            TrackMetadata(id: "imola", displayName: "Bologna", country: "Italy", flag: "🇮🇹"),
-            TrackMetadata(id: "portimao", displayName: "Portimão", country: "Portugal", flag: "🇵🇹"),
-        ])
         tracks.insert(TrackMetadata(id: "dev", displayName: "Dev Circuit", country: "Debug", flag: "🏴"), at: 0)
         #endif
         return tracks
     }()
 
     // Keep these IDs isolated even when a Release phone receives a Debug watch message.
-    private static let developmentTrackIDs: Set<String> = ["dev", "sepang", "imola", "portimao"]
+    private static let developmentTrackIDs: Set<String> = ["dev"]
 
     static func isDevelopmentTrack(_ id: String) -> Bool {
         developmentTrackIDs.contains(id)
@@ -55,6 +54,15 @@ enum TrackRegistry {
 
     static var competitiveTracks: [TrackMetadata] {
         allTracks.filter { !isDevelopmentTrack($0.id) }
+    }
+
+    /// The season calendar: competitive tracks that are not Pro.
+    static var championshipTracks: [TrackMetadata] {
+        competitiveTracks.filter { !$0.isPro }
+    }
+
+    static func countsForChampionship(_ id: String) -> Bool {
+        championshipTracks.contains { $0.id == id }
     }
 
     static func track(byId id: String) -> TrackMetadata? {

@@ -155,50 +155,54 @@ final class TrackPipelineTests: XCTestCase {
     }
 
     func testTrackRegistryVisibilityByBuildConfiguration() {
-        let developmentIds = ["dev", "sepang", "imola", "portimao"]
         #if DEBUG
-        XCTAssertEqual(TrackRegistry.allTracks.count, 28)
-        for id in developmentIds {
-            XCTAssertNotNil(TrackRegistry.track(byId: id))
-        }
+        XCTAssertEqual(TrackRegistry.allTracks.count, 29)
+        XCTAssertNotNil(TrackRegistry.track(byId: "dev"))
         #else
-        XCTAssertEqual(TrackRegistry.allTracks.count, 24)
-        for id in developmentIds {
-            XCTAssertNil(TrackRegistry.track(byId: id))
-        }
+        XCTAssertEqual(TrackRegistry.allTracks.count, 28)
+        XCTAssertNil(TrackRegistry.track(byId: "dev"))
         #endif
-        XCTAssertEqual(TrackRegistry.competitiveTracks.count, 24)
-        for id in developmentIds {
-            XCTAssertTrue(TrackRegistry.isDevelopmentTrack(id))
-            XCTAssertTrue(TrackRegistry.isDevelopmentLeaderboard(LeaderboardIDs.lapTime(id)))
-            for sector in 0..<3 {
-                XCTAssertTrue(TrackRegistry.isDevelopmentLeaderboard(LeaderboardIDs.sector(id, sector)))
-            }
-            XCTAssertFalse(TrackRegistry.competitiveTracks.contains { $0.id == id })
+        XCTAssertEqual(TrackRegistry.competitiveTracks.count, 28)
+        XCTAssertTrue(TrackRegistry.isDevelopmentTrack("dev"))
+        XCTAssertTrue(TrackRegistry.isDevelopmentLeaderboard(LeaderboardIDs.lapTime("dev")))
+        for id in ["sepang", "imola", "portimao", "istanbul", "monza"] {
+            XCTAssertNotNil(TrackRegistry.track(byId: id))
+            XCTAssertFalse(TrackRegistry.isDevelopmentTrack(id))
+            XCTAssertFalse(TrackRegistry.isDevelopmentLeaderboard(LeaderboardIDs.lapTime(id)))
         }
-        XCTAssertFalse(TrackRegistry.isDevelopmentTrack("monza"))
-        XCTAssertFalse(TrackRegistry.isDevelopmentLeaderboard(LeaderboardIDs.lapTime("monza")))
+    }
+
+    func testProTracksAreLockedAndOffTheChampionship() {
+        let proIds = Set(TrackRegistry.allTracks.filter(\.isPro).map(\.id))
+        XCTAssertEqual(proIds, ["catalunya", "zandvoort", "sepang", "imola"])
+        XCTAssertEqual(TrackRegistry.championshipTracks.count, 24)
+        for id in proIds {
+            XCTAssertFalse(TrackRegistry.countsForChampionship(id))
+        }
+        XCTAssertTrue(TrackRegistry.countsForChampionship("portimao"))
+        XCTAssertTrue(TrackRegistry.countsForChampionship("istanbul"))
+        XCTAssertFalse(TrackRegistry.countsForChampionship("dev"))
     }
 
     #if DEBUG
-    func testDevelopmentCircuitsUseOfflineGameCenterMocks() async throws {
+    func testDevelopmentCircuitUsesOfflineGameCenterMocks() async throws {
         let manager = GameCenterManager()
         XCTAssertFalse(manager.isAuthenticated)
-        for id in ["sepang", "imola", "portimao"] {
-            try await manager.submitScore(trackId: id, lapTime: 90)
-            try await manager.submitSectorTimes(trackId: id, times: [30, 30, 30])
-            try await manager.submitLapTimeToSupabase(trackId: id, lapTime: 90)
-            let leaderboard = try await manager.loadLeaderboard(leaderboardId: LeaderboardIDs.lapTime(id), topCount: 10)
-            XCTAssertFalse(leaderboard.topEntries.isEmpty)
-            XCTAssertNotNil(leaderboard.localPlayer)
-            let sectors = await manager.loadGlobalBestSectorTimes(trackId: id)
-            XCTAssertEqual(sectors.count, 3)
-            XCTAssertTrue(sectors.allSatisfy { ($0 ?? 0) > 0 })
-        }
+        let id = "dev"
+        try await manager.submitScore(trackId: id, lapTime: 90)
+        try await manager.submitSectorTimes(trackId: id, times: [30, 30, 30])
+        try await manager.submitLapTimeToSupabase(trackId: id, lapTime: 90)
+        let leaderboard = try await manager.loadLeaderboard(leaderboardId: LeaderboardIDs.lapTime(id), topCount: 10)
+        XCTAssertFalse(leaderboard.topEntries.isEmpty)
+        XCTAssertNotNil(leaderboard.localPlayer)
+        let sectors = await manager.loadGlobalBestSectorTimes(trackId: id)
+        XCTAssertEqual(sectors.count, 3)
+        XCTAssertTrue(sectors.allSatisfy { ($0 ?? 0) > 0 })
     }
+    #endif
 
-    func testDevelopmentCircuitBundlesMatchSourceAndLoadRaceLayout() throws {
-        for id in ["sepang", "imola", "portimao"] {
+    func testNewCircuitBundlesMatchSourceAndLoadRaceLayout() throws {
+        for id in ["sepang", "imola", "portimao", "istanbul"] {
             let metadata = try XCTUnwrap(TrackRegistry.track(byId: id))
             let svgURL = try XCTUnwrap(BundleHelper.svgURL(name: metadata.svgFilename))
             let source = try String(contentsOf: svgURL, encoding: .utf8)
@@ -216,7 +220,6 @@ final class TrackPipelineTests: XCTestCase {
             XCTAssertLessThan(sectors[1], loaded.points.count)
         }
     }
-    #endif
 
     func testAllTrackIdsUnique() {
         let ids = TrackRegistry.allTracks.map(\.id)
@@ -258,9 +261,9 @@ final class TrackPipelineTests: XCTestCase {
             writtenCount += 1
         }
         #if DEBUG
-        XCTAssertEqual(writtenCount, 28)
+        XCTAssertEqual(writtenCount, 29)
         #else
-        XCTAssertEqual(writtenCount, 24)
+        XCTAssertEqual(writtenCount, 28)
         #endif
     }
 

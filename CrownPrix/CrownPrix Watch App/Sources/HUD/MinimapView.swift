@@ -9,7 +9,7 @@ final class MinimapView {
     private let minimapScale: CGFloat
     private let minimapOffset: CGPoint
 
-    init(trackData: TrackData, carColor: SKColor = CarColor.saved.skColor) {
+    init(trackData: TrackData, carColor: SKColor = CarStyle.active.body.skColor) {
         trackPoints = trackData.points
         containerNode = SKNode()
         containerNode.zPosition = 100

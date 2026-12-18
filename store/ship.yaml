@@ -16,9 +16,19 @@ app:
     require_files: []
 
 locales:
-  - en-GB
+  - en-GB          # primary
   - en-US
+  - es-ES
+  - es-MX
+  - it
+  - fr-FR
+  - pt-BR
+  - ru
+  - ar-SA
+  - zh-Hans
+  - zh-Hant
   - ko
+  - vi
 
 targets:
   - iphone65

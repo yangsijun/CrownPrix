@@ -5,6 +5,9 @@ struct TrackMetadata: Identifiable, Hashable {
     let displayName: String
     let country: String
     let flag: String
+    /// Pro tracks are off the season calendar. Anyone can see their boards;
+    /// only Pro players can race them, and they do not score championship points.
+    var isPro: Bool = false
 
     var leaderboardId: String { LeaderboardIDs.lapTime(id) }
 }

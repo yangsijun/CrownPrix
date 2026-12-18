@@ -10,7 +10,9 @@ struct TrackSelectView: View {
     @State private var selectedTrackId: String?
     @State private var bestTimes: [String: TimeInterval] = [:]
     @State private var localRanks: [String: Int] = [:]
-    @State private var carColor = CarColor.saved
+    @State private var carColor = CarStyle.active.body
+    @State private var showingPro = false
+    @ObservedObject private var pro = ProStore.shared
 
     var body: some View {
         TabView(selection: $selectedTrackId) {
@@ -36,15 +38,34 @@ struct TrackSelectView: View {
             ToolbarItem(placement: .confirmationAction) {
                 Button {
                     if let id = selectedTrackId, let meta = TrackRegistry.track(byId: id) {
-                        onTrackSelected(meta)
+                        if isLocked(meta) {
+                            showingPro = true
+                        } else {
+                            onTrackSelected(meta)
+                        }
                     }
                 } label: {
-                    Text("RACE")
-                        .foregroundStyle(.red)
-                        .bold()
+                    if let id = selectedTrackId, let meta = TrackRegistry.track(byId: id), isLocked(meta) {
+                        Image(systemName: "lock.fill")
+                            .foregroundStyle(.red)
+                    } else {
+                        Text("RACE")
+                            .foregroundStyle(.red)
+                            .bold()
+                    }
                 }
             }
         }
+        .sheet(isPresented: $showingPro) {
+            NavigationStack { ProView() }
+        }
+        .onChange(of: pro.isPro) { _, unlocked in
+            if unlocked { showingPro = false }
+        }
+    }
+
+    private func isLocked(_ metadata: TrackMetadata) -> Bool {
+        metadata.isPro && !pro.isPro
     }
 
     @ViewBuilder
@@ -61,9 +82,15 @@ struct TrackSelectView: View {
                 MarqueeText(text: metadata.displayName, font: .system(.body, weight: .semibold))
                     .padding(.horizontal)
                 
-                Text("\(metadata.flag)\(metadata.country)")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                HStack(spacing: 3) {
+                    Text("\(metadata.flag)\(metadata.country)")
+                    if metadata.isPro {
+                        Image(systemName: isLocked(metadata) ? "lock.fill" : "crown.fill")
+                            .foregroundStyle(.red)
+                    }
+                }
+                .font(.caption2)
+                .foregroundStyle(.secondary)
                 
                 if let best = bestTimes[metadata.id] {
                     Text(TimeFormatter.format(best))

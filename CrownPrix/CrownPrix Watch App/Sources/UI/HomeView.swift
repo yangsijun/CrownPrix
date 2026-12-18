@@ -3,7 +3,9 @@ import SwiftUI
 struct HomeView: View {
     var onStart: () -> Void
     @ObservedObject private var gameCenterManager = GameCenterManager.shared
-    @State private var selectedColor = CarColor.saved
+    @ObservedObject private var pro = ProStore.shared
+    // Same key CarStyle.saved uses for the body colour, so the icon follows the Garage.
+    @AppStorage("selectedCarColor") private var bodyColor = CarColor.red.rawValue
 
     var body: some View {
         VStack(spacing: 12) {
@@ -43,12 +45,20 @@ struct HomeView: View {
 
         }
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                NavigationLink {
+                    ProView()
+                } label: {
+                    Image(systemName: "crown.fill")
+                        .foregroundStyle(.red)
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink {
-                    CarColorPickerView(selectedColor: $selectedColor)
+                    GarageView()
                 } label: {
                     Image(systemName: "paintpalette")
-                        .foregroundStyle(selectedColor.swiftUIColor)
+                        .foregroundStyle(pro.isPro ? (CarColor(rawValue: bodyColor) ?? .red).swiftUIColor : .red)
                 }
             }
         }

@@ -15,6 +15,7 @@ struct CrownPrixApp: App {
                 .onAppear {
                     SupabaseRetryQueue.shared.migrateForLeaderboardGeneration()
                     PhoneConnectivityManager.shared.activate()
+                    ProStore.shared.start()
                     GameCenterManager.shared.authenticate()
                 }
                 // Trigger Supabase setup when GC auth completes

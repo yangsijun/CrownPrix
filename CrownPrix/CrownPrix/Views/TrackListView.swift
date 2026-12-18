@@ -16,6 +16,12 @@ struct TrackListView: View {
                             HStack {
                                 MarqueeText(text: meta.displayName, font: .body, staticAlignment: .leading)
                                 Spacer()
+                                if meta.isPro {
+                                    Image(systemName: "crown.fill")
+                                        .font(.caption)
+                                        .foregroundStyle(.red)
+                                        .accessibilityLabel("Pro circuit")
+                                }
                             }
                             HStack {
                                 Text("\(meta.flag) \(meta.country)")

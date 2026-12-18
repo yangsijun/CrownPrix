@@ -11,6 +11,7 @@ struct CrownPrix_Watch_AppApp: App {
                     PersistenceManager.migrateForLeaderboardGeneration()
                     PersistenceManager.cleanupInvalidRecords()
                     WatchConnectivityManager.shared.activate()
+                    ProStore.shared.start()
                 }
         }
         .onChange(of: scenePhase) {

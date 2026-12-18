@@ -13,32 +13,55 @@ final class PhoneConnectivityManager: NSObject, ObservableObject, WCSessionDeleg
     /// Last status GameKit reported, kept so it can be resent once the session
     /// activates or the watch app is installed.
     private var lastAuthStatus: (authenticated: Bool, playerID: String)?
+    /// Last Pro state StoreKit reported on this phone.
+    private var lastProStatus: Bool?
 
     func sendAuthStatus(_ authenticated: Bool, playerID: String = "") {
-        lastAuthStatus = (authenticated, playerID)
+        DispatchQueue.main.async {
+            self.lastAuthStatus = (authenticated, playerID)
+            self.pushContext()
+        }
+    }
+
+    /// The watch checks StoreKit itself too; this covers a watch that cannot
+    /// see the purchase yet.
+    func sendProStatus(_ isPro: Bool) {
+        DispatchQueue.main.async {
+            self.lastProStatus = isPro
+            self.pushContext()
+        }
+    }
+
+    /// updateApplicationContext replaces the whole context, so every value the
+    /// watch needs goes out together. Main thread only.
+    private func pushContext() {
         let session = WCSession.default
         // GameKit often answers before activation finishes; isPaired and
         // isWatchAppInstalled read false until then, so this would be dropped.
         // activationDidComplete resends it.
         guard session.activationState == .activated, session.isPaired, session.isWatchAppInstalled else { return }
+        var context: [String: Any] = [
+            // An unchanged context may not be delivered again, which would
+            // strand a watch that lost its copy (e.g. after a reinstall).
+            "sentAt": Date().timeIntervalSince1970
+        ]
+        if let auth = lastAuthStatus {
+            context["gcAuthenticated"] = auth.authenticated
+            context["gcPlayerID"] = auth.playerID
+        }
+        if let isPro = lastProStatus {
+            context["isPro"] = isPro
+        }
+        guard context.count > 1 else { return }
         do {
-            try session.updateApplicationContext([
-                "gcAuthenticated": authenticated,
-                "gcPlayerID": playerID,
-                // An unchanged context may not be delivered again, which would
-                // strand a watch that lost its copy (e.g. after a reinstall).
-                "sentAt": Date().timeIntervalSince1970
-            ])
+            try session.updateApplicationContext(context)
         } catch {
             print("[WC-Phone] updateApplicationContext failed: \(error)")
         }
     }
 
     private func resendAuthStatus() {
-        DispatchQueue.main.async {
-            guard let status = self.lastAuthStatus else { return }
-            self.sendAuthStatus(status.authenticated, playerID: status.playerID)
-        }
+        DispatchQueue.main.async { self.pushContext() }
     }
 
     func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: (any Error)?) {
@@ -62,13 +85,19 @@ final class PhoneConnectivityManager: NSObject, ObservableObject, WCSessionDeleg
         switch type {
         case "getAuthStatus":
             let player = GKLocalPlayer.local
+            var reply: [String: Any] = [:]
             if player.isAuthenticated {
-                replyHandler(["gcAuthenticated": true, "gcPlayerID": player.gamePlayerID])
-            } else {
-                // When launched in the background GameKit may not have restored
-                // the session yet, so "not signed in" here is not authoritative.
-                // Sign-out still reaches the watch through the context.
-                replyHandler([:])
+                reply["gcAuthenticated"] = true
+                reply["gcPlayerID"] = player.gamePlayerID
+            }
+            // When launched in the background GameKit may not have restored
+            // the session yet, so "not signed in" here is not authoritative.
+            // Sign-out still reaches the watch through the context.
+            Task { @MainActor in
+                // Only a positive answer: a phone that has not heard from
+                // StoreKit yet must not revoke the watch's Pro.
+                if ProStore.shared.isPro { reply["isPro"] = true }
+                replyHandler(reply)
             }
 
         case "submitScore":
@@ -285,6 +314,15 @@ final class PhoneConnectivityManager: NSObject, ObservableObject, WCSessionDeleg
         default:
             replyHandler(["error": "unknown type"])
         }
+    }
+
+    /// Laps the watch recorded. The file is gone once this returns, so it is
+    /// read here and stored on the main actor.
+    func session(_ session: WCSession, didReceive file: WCSessionFile) {
+        guard file.metadata?["type"] as? String == "lapTrace",
+              let data = try? Data(contentsOf: file.fileURL),
+              let trace = try? JSONDecoder().decode(LapTrace.self, from: data) else { return }
+        Task { @MainActor in LapStore.shared.add(trace) }
     }
 
     func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {

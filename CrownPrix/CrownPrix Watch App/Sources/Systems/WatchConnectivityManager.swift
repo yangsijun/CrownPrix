@@ -24,14 +24,23 @@ final class WatchConnectivityManager: NSObject, ObservableObject, WCSessionDeleg
             self.syncAuthStatus(session.receivedApplicationContext)
             print("[WC-Watch] activated, reachable=\(session.isReachable)")
             self.requestAuthStatus()
+            LapTraceStore.flushOutbox()
         }
+    }
+
+    func session(_ session: WCSession, didFinish fileTransfer: WCSessionFileTransfer, error: (any Error)?) {
+        // Delete before returning, so a flush cannot resend a finished file.
+        LapTraceStore.didFinish(fileTransfer, error: error)
     }
 
     func sessionReachabilityDidChange(_ session: WCSession) {
         DispatchQueue.main.async {
             self.isPhoneReachable = session.isReachable
             print("[WC-Watch] reachability changed: \(session.isReachable)")
-            if session.isReachable { self.requestAuthStatus() }
+            if session.isReachable {
+                self.requestAuthStatus()
+                LapTraceStore.flushOutbox()
+            }
         }
     }
 
@@ -56,6 +65,9 @@ final class WatchConnectivityManager: NSObject, ObservableObject, WCSessionDeleg
     private static let playerIDKey = "gc.currentPlayerID"
 
     private func syncAuthStatus(_ context: [String: Any]) {
+        if let isPro = context["isPro"] as? Bool {
+            Task { @MainActor in ProStore.shared.setOwnedOnPhone(isPro) }
+        }
         if let authed = context["gcAuthenticated"] as? Bool {
             // Detect account change before setting isAuthenticated,
             // so no sync can run with stale local data.

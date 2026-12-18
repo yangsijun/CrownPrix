@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 CrownPrix — Game Center Leaderboard Creator
-Creates 96 leaderboards (24 lap times + 72 sectors) via App Store Connect API.
+Creates 4 leaderboards per track (1 lap time + 3 sectors) via App Store Connect API.
 
 Prerequisites:
   1. App Store Connect → Users & Access → Integrations → App Store Connect API → Generate Key
@@ -88,6 +88,10 @@ TRACKS = [
     ("lasvegas", "Las Vegas"),
     ("losail", "Lusail"),
     ("abudhabi", "Abu Dhabi"),
+    ("portimao", "Portimão"),
+    ("istanbul", "Istanbul"),
+    ("sepang", "Kuala Lumpur (Sepang)"),
+    ("imola", "Bologna"),
 ]
 
 
@@ -201,7 +205,19 @@ def main():
         "--generation", type=int, default=2,
         help="Leaderboard generation (must match LeaderboardIDs.generation in the app). Default: 2",
     )
+    parser.add_argument(
+        "--tracks",
+        help="Comma-separated track IDs to create (default: all). Use for tracks added later.",
+    )
     args = parser.parse_args()
+    tracks = TRACKS
+    if args.tracks:
+        wanted = set(args.tracks.split(","))
+        unknown = wanted - {t for t, _ in TRACKS}
+        if unknown:
+            print(f"ERROR: unknown track IDs: {', '.join(sorted(unknown))}")
+            sys.exit(1)
+        tracks = [t for t in TRACKS if t[0] in wanted]
     prefix = vendor_prefix(args.generation)
     ref_suffix = "" if args.generation == 1 else f" (Gen {args.generation})"
 
@@ -245,8 +261,8 @@ def main():
     failed = 0
 
     # Lap time leaderboards (24)
-    print("=== Lap Time Leaderboards (24) ===\n")
-    for track_id, track_name in TRACKS:
+    print(f"=== Lap Time Leaderboards ({len(tracks)}) ===\n")
+    for track_id, track_name in tracks:
         vendor_id = f"{prefix}.laptime.{track_id}"
         ref_name = f"Lap Time - {track_name}{ref_suffix}"
         print(f"  Creating: {vendor_id}")
@@ -261,8 +277,8 @@ def main():
         time.sleep(0.3)
 
     # Sector leaderboards (72)
-    print("\n=== Sector Leaderboards (72) ===\n")
-    for track_id, track_name in TRACKS:
+    print(f"\n=== Sector Leaderboards ({len(tracks) * 3}) ===\n")
+    for track_id, track_name in tracks:
         for sector in range(3):
             vendor_id = f"{prefix}.sector.{track_id}.{sector}"
             ref_name = f"Sector {sector + 1} - {track_name}{ref_suffix}"
@@ -282,7 +298,7 @@ def main():
     print(f"  Created: {created}")
     print(f"  Skipped (already exist): {skipped}")
     print(f"  Failed: {failed}")
-    print(f"  Total expected: 96")
+    print(f"  Total expected: {len(tracks) * 4}")
 
 
 if __name__ == "__main__":

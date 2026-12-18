@@ -27,6 +27,16 @@ struct LeaderboardView: View {
             }
         }
         .navigationTitle(trackName)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink {
+                    LapHistoryView(trackId: trackId, trackName: trackName)
+                } label: {
+                    Image(systemName: "map")
+                }
+                .accessibilityLabel("Lap Analysis")
+            }
+        }
         .task { await fetchAll() }
     }
 

@@ -64,6 +64,8 @@ final class SupabaseManager: ObservableObject {
     /// p_client_generation lets the server reject submissions from app versions
     /// older than the current leaderboard generation (anti-cheat reset).
     func submitLapTime(playerId: String, playerName: String, trackId: String, lapTimeMs: Int) async throws {
+        // Supabase only feeds the championship, which Pro tracks do not score in.
+        guard TrackRegistry.countsForChampionship(trackId) else { return }
         try await client.rpc("upsert_lap_time", params: [
             "p_player_id": AnyJSON(playerId),
             "p_player_name": AnyJSON(playerName),
