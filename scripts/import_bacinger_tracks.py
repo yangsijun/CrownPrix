@@ -44,6 +44,12 @@ SVGNAME = dict(albertpark="AlbertPark", shanghai="Shanghai", suzuka="Suzuka", ba
                interlagos="Interlagos", lasvegas="LasVegas", losail="Losail", abudhabi="AbuDhabi",
                portimao="Portimao", istanbul="Istanbul", sepang="Sepang", imola="Imola")
 
+# Degrees anticlockwise from north up, so each outline keeps the orientation of
+# the official circuit map that the previous layouts followed. Measured by
+# fitting the outline to the previous game track; circuits not listed stay
+# north up (Istanbul's previous layout was a mirror image).
+ROTATION = dict(abudhabi=-101, albertpark=46.5, americas=1.5, bahrain=92, baku=17.5, catalunya=-58, gillesvilleneuve=70, hermanosrodriguez=7, hungaroring=-51.5, interlagos=-90, jeddah=120, lasvegas=90, losail=62.5, madring=-90.5, marinabay=-1, monza=95, portimao=74.5, redbull=21, shanghai=-122, silverstone=-88.5, spa=92, suzuka=2, zandvoort=-178.5)
+
 
 def sector_config():
     import re
@@ -238,13 +244,16 @@ def main():
         panels.append((tid, seqw, tr, f1, f2, rec, seq))
 
         if WRITE_SVG:
-            # SVG y points down (south); the pipeline flips it so the game shows north up.
-            flip = rv * np.array([1.0, -1.0])
+            th = math.radians(ROTATION.get(tid, 0.0))
+            rot = rv @ np.array([[math.cos(th), math.sin(th)], [-math.sin(th), math.cos(th)]])
+            # SVG y points down; the pipeline flips it back.
+            flip = rot * np.array([1.0, -1.0])
             mn = flip.min(0); pts = flip - mn; mx = pts.max(0)
             d = "M" + " L".join(f"{x:.2f} {y:.2f}" for x, y in pts) + " Z"
             svg = ('<?xml version="1.0" encoding="UTF-8"?>\n'
                    f'<!-- Source: https://github.com/bacinger/f1-circuits/blob/master/circuits/{src}.geojson (MIT). '
-                   'Projected to metres (equirectangular at the first point), north up. '
+                   'Projected to metres (equirectangular at the first point), north up, '
+                   f'then rotated {ROTATION.get(tid, 0.0):g} degrees anticlockwise to match the official circuit map. '
                    'Point order is the racing direction and starts on the start line, '
                    'carried over from the previous track data. -->\n'
                    f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {mx[0]:.2f} {mx[1]:.2f}">\n'

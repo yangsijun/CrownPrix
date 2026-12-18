@@ -31,6 +31,15 @@ Timing and sector lines). Fits agreed to 1.5–5 m on average, except where the 
 has since changed (Singapore, Barcelona, Madrid) or the old outline was
 stylised (Baku).
 
+Each outline is then turned to the orientation of the official circuit map,
+which the previous layouts followed: `ROTATION` in the script holds the angle
+(degrees anticlockwise from north up) measured against the previous game
+track. Monaco, Miami, Imola and Sepang were already north up. Istanbul stays
+north up: the previous Istanbul was a mirror image, so its angle says
+nothing. Rotating changes the 2000-unit normalisation, so lap lengths in game
+units, and lap times, change with it (Hungaroring and Jeddah about +25%,
+Barcelona about -13%).
+
 Stretches closer than 44 game units to another part of the lap are pushed
 apart so the road does not draw on top of itself: Baku's old town against
 the main straight (up to 19 m), Jeddah (16 m), Canada (8 m), Monaco and
