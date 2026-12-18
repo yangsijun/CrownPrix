@@ -165,7 +165,7 @@ final class GameCenterManager: ObservableObject {
         let gcTimes: [String: Double]
         let noEntry: [String]
         do {
-            let reply = try await sendMessageWithTimeout(["type": "syncBestTimes"])
+            let reply = try await sendMessageWithTimeout(["type": "syncBestTimes"], timeout: Self.fullSyncTimeout)
             gcTimes = reply["bestTimes"] as? [String: Double] ?? [:]
             noEntry = reply["noEntry"] as? [String] ?? []
         } catch {
@@ -212,7 +212,7 @@ final class GameCenterManager: ObservableObject {
 
         let gcData: [String: [Double]]
         do {
-            let reply = try await sendMessageWithTimeout(["type": "syncBestSectorTimes"])
+            let reply = try await sendMessageWithTimeout(["type": "syncBestSectorTimes"], timeout: Self.fullSyncTimeout)
             gcData = reply["bestSectorTimes"] as? [String: [Double]] ?? [:]
         } catch {
             return
@@ -299,6 +299,10 @@ final class GameCenterManager: ObservableObject {
             return [nil, nil, nil]
         }
     }
+
+    /// The phone reads every board for a full sync; at the default 10 s the
+    /// watch gave up first and never saw a server-side deletion.
+    private static let fullSyncTimeout: TimeInterval = 60
 
     private func sendMessageWithTimeout(
         _ message: [String: Any],

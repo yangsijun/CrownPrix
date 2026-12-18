@@ -172,26 +172,13 @@ final class GameCenterManager: ObservableObject {
     /// server-side deletion can be told apart from a transient error.
     func loadMyBestSectorTimes() async -> [String: [Double]] {
         guard isAuthenticated else { return [:] }
+        let tracks = TrackRegistry.competitiveTracks
+        let scores = await Self.loadLocalScores(tracks.flatMap { meta in
+            (0..<3).map { LeaderboardIDs.sector(meta.id, $0) }
+        })
         var result: [String: [Double]] = [:]
-        for meta in TrackRegistry.competitiveTracks {
-            var sectors: [Double] = [-1, -1, -1]
-            for i in 0..<3 {
-                let leaderboardId = LeaderboardIDs.sector(meta.id, i)
-                do {
-                    let leaderboards = try await GKLeaderboard.loadLeaderboards(IDs: [leaderboardId])
-                    guard let lb = leaderboards.first else { continue }
-                    let (localEntry, _, _) = try await lb.loadEntries(for: .global, timeScope: .allTime, range: NSRange(1...1))
-                    if let entry = localEntry, entry.score > 0 {
-                        sectors[i] = Double(entry.score) / 1000.0
-                    } else {
-                        sectors[i] = 0
-                    }
-                } catch {
-                    print("[GC] loadMyBestSectorTimes FAILED \(leaderboardId): \(error)")
-                    continue
-                }
-            }
-            result[meta.id] = sectors
+        for meta in tracks {
+            result[meta.id] = (0..<3).map { scores[LeaderboardIDs.sector(meta.id, $0)] ?? -1 }
         }
         return result
     }
@@ -201,25 +188,55 @@ final class GameCenterManager: ObservableObject {
     /// leaves those untouched.
     func loadMyBestTimes() async -> (times: [String: Double], noEntry: [String]) {
         guard isAuthenticated else { return ([:], []) }
+        let tracks = TrackRegistry.competitiveTracks
+        let scores = await Self.loadLocalScores(tracks.map(\.leaderboardId))
         var result: [String: Double] = [:]
         var noEntry: [String] = []
-        for meta in TrackRegistry.competitiveTracks {
-            let leaderboardId = meta.leaderboardId
-            do {
-                let leaderboards = try await GKLeaderboard.loadLeaderboards(IDs: [leaderboardId])
-                guard let lb = leaderboards.first else { continue }
-                let (localEntry, _, _) = try await lb.loadEntries(for: .global, timeScope: .allTime, range: NSRange(1...1))
-                if let entry = localEntry, entry.score > 0 {
-                    result[meta.id] = Double(entry.score) / 1000.0
-                } else {
-                    noEntry.append(meta.id)
-                }
-            } catch {
-                print("[GC] loadMyBestTimes FAILED \(leaderboardId): \(error)")
-                continue
+        for meta in tracks {
+            guard let score = scores[meta.leaderboardId] else { continue }
+            if score > 0 {
+                result[meta.id] = score
+            } else {
+                noEntry.append(meta.id)
             }
         }
         return (result, noEntry)
+    }
+
+    /// The local player's score in seconds on each board, 0 when they have no
+    /// entry; a board that failed to load is missing from the result. Boards
+    /// load several at a time: the watch waits a limited time for the whole
+    /// answer, and one board after another took longer than that.
+    private nonisolated static func loadLocalScores(_ leaderboardIDs: [String]) async -> [String: Double] {
+        let maxConcurrent = 8
+        return await withTaskGroup(of: (String, Double?).self) { group in
+            var pending = leaderboardIDs[...]
+            func addNext() {
+                guard let id = pending.popFirst() else { return }
+                group.addTask { (id, await localScore(leaderboardID: id)) }
+            }
+            for _ in 0..<maxConcurrent { addNext() }
+            var scores: [String: Double] = [:]
+            for await (id, score) in group {
+                if let score { scores[id] = score }
+                addNext()
+            }
+            return scores
+        }
+    }
+
+    private nonisolated static func localScore(leaderboardID: String) async -> Double? {
+        do {
+            guard let lb = try await GKLeaderboard.loadLeaderboards(IDs: [leaderboardID]).first else { return nil }
+            let (localEntry, _, _) = try await lb.loadEntries(for: .global, timeScope: .allTime, range: NSRange(1...1))
+            if let entry = localEntry, entry.score > 0 {
+                return Double(entry.score) / 1000.0
+            }
+            return 0
+        } catch {
+            print("[GC] local score load FAILED \(leaderboardID): \(error)")
+            return nil
+        }
     }
 
     private static let f1Points = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1]
