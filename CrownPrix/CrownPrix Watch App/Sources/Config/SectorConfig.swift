@@ -7,9 +7,11 @@ enum SectorConfig {
         let sector2End: Double
     }
 
-    // Every track SVG starts on its start line (bacinger geometry with the
-    // start and sector lines carried over from the earlier telemetry data),
-    // so startOffset is 0. Istanbul and Madrid still use even thirds.
+    // Track SVGs start on their start line (bacinger geometry with the start
+    // and sector lines carried over from the earlier game-telemetry data), so
+    // startOffset is 0. Istanbul and Madrid take the timing line and both
+    // sector lines from real qualifying position data (2021 and 2026), whose
+    // timing line sits just before the SVG's first point.
     static func layout(for trackId: String) -> TrackLayout {
         switch trackId {
         case "albertpark":        return TrackLayout(startOffset: 0.00, sector1End: 0.332, sector2End: 0.680)
@@ -27,7 +29,7 @@ enum SectorConfig {
         case "hungaroring":       return TrackLayout(startOffset: 0.00, sector1End: 0.329, sector2End: 0.673)
         case "zandvoort":         return TrackLayout(startOffset: 0.00, sector1End: 0.296, sector2End: 0.681)
         case "monza":             return TrackLayout(startOffset: 0.00, sector1End: 0.353, sector2End: 0.678)
-        case "madring":           return TrackLayout(startOffset: 0.00, sector1End: 0.338, sector2End: 0.665)
+        case "madring":           return TrackLayout(startOffset: 0.96, sector1End: 0.340, sector2End: 0.720)
         case "baku":              return TrackLayout(startOffset: 0.00, sector1End: 0.237, sector2End: 0.639)
         case "marinabay":         return TrackLayout(startOffset: 0.00, sector1End: 0.294, sector2End: 0.737)
         case "americas":          return TrackLayout(startOffset: 0.00, sector1End: 0.236, sector2End: 0.642)
@@ -39,8 +41,7 @@ enum SectorConfig {
         case "portimao":          return TrackLayout(startOffset: 0.00, sector1End: 0.310, sector2End: 0.670)
         case "sepang":            return TrackLayout(startOffset: 0.00, sector1End: 0.350, sector2End: 0.689)
         case "imola":             return TrackLayout(startOffset: 0.00, sector1End: 0.366, sector2End: 0.691)
-        // Istanbul's source has no sector data: equal thirds by distance.
-        case "istanbul":          return TrackLayout(startOffset: 0.00, sector1End: 0.333, sector2End: 0.666)
+        case "istanbul":          return TrackLayout(startOffset: 0.965, sector1End: 0.365, sector2End: 0.747)
         #if DEBUG
         case "dev":               return TrackLayout(startOffset: 0.00, sector1End: 0.299, sector2End: 0.683)
         #endif
