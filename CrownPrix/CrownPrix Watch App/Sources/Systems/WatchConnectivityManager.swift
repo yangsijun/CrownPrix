@@ -23,6 +23,7 @@ final class WatchConnectivityManager: NSObject, ObservableObject, WCSessionDeleg
             self.isPhoneReachable = session.isReachable
             self.syncAuthStatus(session.receivedApplicationContext)
             print("[WC-Watch] activated, reachable=\(session.isReachable)")
+            self.requestAuthStatus()
         }
     }
 
@@ -30,7 +31,20 @@ final class WatchConnectivityManager: NSObject, ObservableObject, WCSessionDeleg
         DispatchQueue.main.async {
             self.isPhoneReachable = session.isReachable
             print("[WC-Watch] reachability changed: \(session.isReachable)")
+            if session.isReachable { self.requestAuthStatus() }
         }
+    }
+
+    /// Asks the phone directly, so sign-in does not depend only on an
+    /// application context that may never have arrived.
+    func requestAuthStatus() {
+        let session = WCSession.default
+        guard session.activationState == .activated, session.isReachable else { return }
+        session.sendMessage(["type": "getAuthStatus"], replyHandler: { reply in
+            DispatchQueue.main.async { self.syncAuthStatus(reply) }
+        }, errorHandler: { error in
+            print("[WC-Watch] getAuthStatus failed: \(error.localizedDescription)")
+        })
     }
 
     func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {

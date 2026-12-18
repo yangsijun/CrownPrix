@@ -10,15 +10,43 @@ final class PhoneConnectivityManager: NSObject, ObservableObject, WCSessionDeleg
         WCSession.default.activate()
     }
 
+    /// Last status GameKit reported, kept so it can be resent once the session
+    /// activates or the watch app is installed.
+    private var lastAuthStatus: (authenticated: Bool, playerID: String)?
+
     func sendAuthStatus(_ authenticated: Bool, playerID: String = "") {
-        guard WCSession.default.isPaired, WCSession.default.isWatchAppInstalled else { return }
-        try? WCSession.default.updateApplicationContext([
-            "gcAuthenticated": authenticated,
-            "gcPlayerID": playerID
-        ])
+        lastAuthStatus = (authenticated, playerID)
+        let session = WCSession.default
+        // GameKit often answers before activation finishes; isPaired and
+        // isWatchAppInstalled read false until then, so this would be dropped.
+        // activationDidComplete resends it.
+        guard session.activationState == .activated, session.isPaired, session.isWatchAppInstalled else { return }
+        do {
+            try session.updateApplicationContext([
+                "gcAuthenticated": authenticated,
+                "gcPlayerID": playerID,
+                // An unchanged context may not be delivered again, which would
+                // strand a watch that lost its copy (e.g. after a reinstall).
+                "sentAt": Date().timeIntervalSince1970
+            ])
+        } catch {
+            print("[WC-Phone] updateApplicationContext failed: \(error)")
+        }
     }
 
-    func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: (any Error)?) {}
+    private func resendAuthStatus() {
+        DispatchQueue.main.async {
+            guard let status = self.lastAuthStatus else { return }
+            self.sendAuthStatus(status.authenticated, playerID: status.playerID)
+        }
+    }
+
+    func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: (any Error)?) {
+        if activationState == .activated { resendAuthStatus() }
+    }
+    func sessionWatchStateDidChange(_ session: WCSession) {
+        resendAuthStatus()
+    }
     func sessionDidBecomeInactive(_ session: WCSession) {}
     func sessionDidDeactivate(_ session: WCSession) {
         WCSession.default.activate()
@@ -32,6 +60,17 @@ final class PhoneConnectivityManager: NSObject, ObservableObject, WCSessionDeleg
         print("[WC-Phone] received message: \(type)")
 
         switch type {
+        case "getAuthStatus":
+            let player = GKLocalPlayer.local
+            if player.isAuthenticated {
+                replyHandler(["gcAuthenticated": true, "gcPlayerID": player.gamePlayerID])
+            } else {
+                // When launched in the background GameKit may not have restored
+                // the session yet, so "not signed in" here is not authoritative.
+                // Sign-out still reaches the watch through the context.
+                replyHandler([:])
+            }
+
         case "submitScore":
             guard let trackId = message["trackId"] as? String,
                   let lapTime = message["lapTime"] as? Double else {

@@ -2,6 +2,8 @@ import SwiftUI
 
 @main
 struct CrownPrix_Watch_AppApp: App {
+    @Environment(\.scenePhase) private var scenePhase
+
     var body: some Scene {
         WindowGroup {
             ContentView()
@@ -10,6 +12,11 @@ struct CrownPrix_Watch_AppApp: App {
                     PersistenceManager.cleanupInvalidRecords()
                     WatchConnectivityManager.shared.activate()
                 }
+        }
+        .onChange(of: scenePhase) {
+            if scenePhase == .active {
+                WatchConnectivityManager.shared.requestAuthStatus()
+            }
         }
     }
 }
