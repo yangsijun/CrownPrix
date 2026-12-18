@@ -14,30 +14,31 @@ phone.
 
 ## Geometry sources
 
-| Circuit | Source | Preparation |
-| --- | --- | --- |
-| Sepang | `RaceCircuitSepang.svg` from CrownPrix commit `0ab90d8` | Restore the historical SVG, sample its curve using SVGPath 1.3.0 at detail 20, reverse its point order, and write a closed polyline SVG. This bakes racing direction into the source. |
-| Imola | [coggs/f1_svg/Imola.svg](https://github.com/coggs/f1_svg/blob/main/Imola.svg) | Keep the first, complete circuit path; remove the three colored sector overlays. |
-| Portimão | [coggs/f1_svg/Portimao.svg](https://github.com/coggs/f1_svg/blob/main/Portimao.svg) | Keep the first, complete circuit path; remove the three colored sector overlays. |
-| Istanbul | [bacinger/f1-circuits/tr-2005.geojson](https://github.com/bacinger/f1-circuits/blob/master/circuits/tr-2005.geojson) (MIT) | Project to metres (equirectangular at the first point) with y pointing north, as the game reads SVG y. The source order is already the anti-clockwise racing direction and starts on the main straight. |
+Every circuit, Dev Circuit aside, comes from
+[bacinger/f1-circuits](https://github.com/bacinger/f1-circuits) (MIT),
+credited in the iPhone app's About screen. Before 3.0.0 most layouts came
+from coggs/f1_svg, which has no licence, Baku and Monaco from
+julesr0y/f1-circuits-svg (CC BY 4.0), and Sepang and Madrid from unrecorded
+sources; all of them were replaced.
 
-The exact upstream URL of the historical Sepang SVG is not recorded in the
-repository. The coggs SVGs are based on F1 game telemetry.
+`scripts/import_bacinger_tracks.py` built the SVGs. For each circuit it
+projects the GeoJSON to metres, north up (SVG y points south; the pipeline
+flips it so the game shows north up), fits the previous game track onto it
+and carries the start line and both sector boundaries across, takes the
+racing direction from the previous lap order, and writes the outline
+starting on the start line, so every `startOffset` is 0. The old start and
+sector positions came from the coggs telemetry, so they match the real
+timing lines. Fits agreed to 1.5–5 m on average, except where the circuit
+has since changed (Singapore, Barcelona, Madrid) or the old outline was
+stylised (Baku).
 
-The existing `TrackPreprocessor` generates each bundled JSON: sample 800
-equidistant points, apply three circular moving-average passes, and scale
-the longest bounding-box dimension to 2,000 game units. Only these three
-JSON files were generated; existing circuit JSON and authored inner barriers
-were preserved. No new packages or alternate runtime pipeline are needed.
+Stretches closer than 44 game units to another part of the lap are pushed
+apart so the road does not draw on top of itself: Baku's old town against
+the main straight (up to 19 m), Jeddah (16 m), Canada (8 m), Monaco and
+Miami (4 m). Suzuka's crossover is left alone.
 
-Istanbul (`istanbul`, free) was added the same way for 3.0.0. Its source has
-no sector data, so its sectors are equal thirds by distance (`0.333 / 0.667`).
-
-All four registry entries use `racingDirectionReversed: false`. Sepang keeps
-the historical start offset of `0.70` and sector boundaries `0.352 / 0.689`.
-Imola and Portimão start at the telemetry path origin; their sector fractions
-come from locating the starts of source sector overlays 2 and 3 on the
-800-point path (`0.3675 / 0.69125` and `0.31125 / 0.67125`, respectively).
+Istanbul and Madrid had no earlier sector data, so their sectors are still
+equal thirds by distance.
 
 ## Verification and regeneration
 
@@ -48,7 +49,8 @@ Existing geometry and runtime-loading tests also cover the three circuits.
 
 Use the existing `testGeneratePreprocessedJSON` test with `GENERATE_TRACKS=1`
 to regenerate data after changing an SVG. That test rewrites **all** tracks:
-preserve or regenerate authored `innerBarriers` in Monaco and Canada as its
-source comment describes. Run `scripts/find_shortcuts.py` after geometry
-changes; the three new circuits require no inner barriers at the current
-road width and collision settings.
+regenerate the authored `innerBarriers` in Monaco and Canada with
+`scripts/validate_barrier.py <track.json> --regen` and add them back to the
+JSON. Run `scripts/find_shortcuts.py` after geometry changes; with the
+bacinger geometry no other circuit needs inner barriers at the current road
+width and collision settings.

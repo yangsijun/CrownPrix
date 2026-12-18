@@ -12,6 +12,8 @@ Python utilities for managing Game Center leaderboards via the App Store Connect
 |------|-------------|
 | `create_leaderboards.py` | Creates 96 Game Center leaderboards (24 lap times + 72 sector times) with en-US localization |
 | `set_score_range.py` | Sets min/max score ranges on leaderboards; destructive — deletes out-of-range scores |
+| `import_bacinger_tracks.py` | Rebuilds track SVGs from bacinger/f1-circuits, carrying start/sector lines over from the previous geometry (see `docs/dev-circuits.md`) |
+| `find_shortcuts.py` / `validate_barrier.py` | Check preprocessed tracks for drivable shortcuts; compute hairpin `innerBarriers` |
 
 ## For AI Agents
 

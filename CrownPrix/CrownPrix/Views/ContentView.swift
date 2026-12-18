@@ -104,7 +104,7 @@ private struct AboutView: View {
                 }
 
                 Section("Acknowledgements") {
-                    NavigationLink("f1-circuits (Istanbul layout)") {
+                    NavigationLink("f1-circuits (track layouts)") {
                         ScrollView {
                             Text(Acknowledgements.f1Circuits)
                                 .font(.footnote)
@@ -160,7 +160,7 @@ private struct AboutView: View {
 /// Third-party data the app ships with, and the notices their licences require.
 private enum Acknowledgements {
     static let f1Circuits = """
-    The Istanbul track layout is derived from github.com/bacinger/f1-circuits.
+    The track layouts are derived from github.com/bacinger/f1-circuits.
 
     Copyright (c) 2019-2025 Tomislav Bacinger
 

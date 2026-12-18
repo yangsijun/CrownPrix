@@ -241,7 +241,7 @@ final class TrackPipelineTests: XCTestCase {
     func testGeneratePreprocessedJSON() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["GENERATE_TRACKS"] == "1", "Set GENERATE_TRACKS=1 to run")
         let bundle = Bundle.main
-        let outputDir = URL(fileURLWithPath: #file)
+        let outputDir = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .appendingPathComponent("CrownPrix Watch App/Resources/PreprocessedTracks")
