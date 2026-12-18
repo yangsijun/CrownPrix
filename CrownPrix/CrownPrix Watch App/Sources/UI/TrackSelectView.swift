@@ -101,7 +101,10 @@ struct TrackSelectView: View {
                                 .foregroundStyle(.yellow)
                             if let rank = localRanks[metadata.id] {
                                 Text("P\(rank)")
+                                    .bold()
                                     .foregroundStyle(rankColor(for: rank))
+                                    .padding(.horizontal, 4)
+                                    .background(rankColor(for: rank).opacity(0.25), in: Capsule())
                             }
                         } else {
                             Text("—")
