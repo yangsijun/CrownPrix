@@ -4,6 +4,7 @@ import XCTest
 /// Laps and sectors must only count forward driving. Both exploit paths below
 /// were accepted by 2.0.x and produced ~66%-distance laps plus 0.2s / 1-2s
 /// sector records on the boards.
+@MainActor
 final class LapDetectionTests: XCTestCase {
     private let trackId = "suzuka"
     private var n = 0
@@ -13,7 +14,7 @@ final class LapDetectionTests: XCTestCase {
     private var lapDone = false
     private var t: TimeInterval = 0
 
-    override func setUpWithError() throws {
+    override func setUp() async throws {
         let data = try TrackLoader.loadTrackData(trackId: trackId)
         n = data.points.count
         b = SectorConfig.boundaries(for: trackId, segmentCount: n)

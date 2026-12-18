@@ -1,6 +1,11 @@
 import SpriteKit
 
 final class CarNode: SKShapeNode {
+    // SKShapeNode's initializers are nonisolated; match them so the
+    // inherited path initializers stay available.
+    nonisolated override init() { super.init() }
+    nonisolated required init?(coder aDecoder: NSCoder) { super.init(coder: aDecoder) }
+
     static func create(style: CarStyle = .active) -> CarNode {
         let color = style.body.skColor
         let accent = style.accent.skColor

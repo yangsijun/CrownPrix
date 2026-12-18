@@ -1,6 +1,7 @@
 import GameKit
 
-struct LeaderboardEntry: Identifiable {
+// Plain data, built inside task groups off the main actor.
+nonisolated struct LeaderboardEntry: Identifiable, Sendable {
     let id = UUID()
     let rank: Int
     let playerName: String
@@ -30,18 +31,23 @@ final class GameCenterManager: ObservableObject {
     @Published var isAuthenticated = false
 
     func authenticate() {
-        GKLocalPlayer.local.authenticateHandler = { [weak self] viewController, error in
-            DispatchQueue.main.async {
-                if let error {
-                    print("[GC] auth error: \(error.localizedDescription)")
-                }
-                let authed = GKLocalPlayer.local.isAuthenticated
-                let playerID = GKLocalPlayer.local.gamePlayerID
-                print("[GC] authenticated: \(authed), player: \(GKLocalPlayer.local.displayName), id: \(playerID)")
-                self?.isAuthenticated = authed
-                PhoneConnectivityManager.shared.sendAuthStatus(authed, playerID: playerID)
-            }
+        // GameKit does not promise which thread calls this; only a Sendable
+        // error message crosses to the main actor.
+        GKLocalPlayer.local.authenticateHandler = { @Sendable _, error in
+            let message = error?.localizedDescription
+            Task { @MainActor in GameCenterManager.shared.authenticationChanged(error: message) }
         }
+    }
+
+    private func authenticationChanged(error: String?) {
+        if let error {
+            print("[GC] auth error: \(error)")
+        }
+        let authed = GKLocalPlayer.local.isAuthenticated
+        let playerID = GKLocalPlayer.local.gamePlayerID
+        print("[GC] authenticated: \(authed), player: \(GKLocalPlayer.local.displayName), id: \(playerID)")
+        isAuthenticated = authed
+        PhoneConnectivityManager.shared.sendAuthStatus(authed, playerID: playerID)
     }
 
     func submitScore(trackId: String, lapTime: TimeInterval) async throws {

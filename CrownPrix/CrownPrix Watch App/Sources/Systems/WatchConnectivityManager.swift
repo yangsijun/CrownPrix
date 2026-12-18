@@ -8,6 +8,21 @@ enum WCError: Error {
     case loadFailed
 }
 
+/// Resumes a continuation at most once, when a reply and a timeout race.
+nonisolated final class ResumeOnce: @unchecked Sendable {
+    private let lock = NSLock()
+    private var resumed = false
+    func claim() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !resumed else { return false }
+        resumed = true
+        return true
+    }
+}
+
+/// Main-actor state and UI-facing calls. WatchConnectivity calls the delegate
+/// methods on its own queue, so they are nonisolated and hop to the main actor.
 final class WatchConnectivityManager: NSObject, ObservableObject, WCSessionDelegate {
     static let shared = WatchConnectivityManager()
     @Published var isPhoneReachable = false
@@ -18,8 +33,11 @@ final class WatchConnectivityManager: NSObject, ObservableObject, WCSessionDeleg
         WCSession.default.activate()
     }
 
-    func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: (any Error)?) {
-        DispatchQueue.main.async {
+    // MARK: - Delegate (WatchConnectivity's queue)
+
+    nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: (any Error)?) {
+        Task { @MainActor in
+            let session = WCSession.default
             self.isPhoneReachable = session.isReachable
             self.syncAuthStatus(session.receivedApplicationContext)
             print("[WC-Watch] activated, reachable=\(session.isReachable)")
@@ -28,38 +46,42 @@ final class WatchConnectivityManager: NSObject, ObservableObject, WCSessionDeleg
         }
     }
 
-    // WatchConnectivity calls this on its own queue.
     nonisolated func session(_ session: WCSession, didFinish fileTransfer: WCSessionFileTransfer, error: (any Error)?) {
         // Delete before returning, so a flush cannot resend a finished file.
         LapTraceStore.didFinish(fileTransfer, error: error)
     }
 
-    func sessionReachabilityDidChange(_ session: WCSession) {
-        DispatchQueue.main.async {
-            self.isPhoneReachable = session.isReachable
-            print("[WC-Watch] reachability changed: \(session.isReachable)")
-            if session.isReachable {
+    nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
+        Task { @MainActor in
+            let reachable = WCSession.default.isReachable
+            self.isPhoneReachable = reachable
+            print("[WC-Watch] reachability changed: \(reachable)")
+            if reachable {
                 self.requestAuthStatus()
                 LapTraceStore.flushOutbox()
             }
         }
     }
 
+    nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
+        let context = WCPayload(value: applicationContext)
+        Task { @MainActor in self.syncAuthStatus(context.value) }
+    }
+
+    // MARK: - Auth and Pro state
+
     /// Asks the phone directly, so sign-in does not depend only on an
     /// application context that may never have arrived.
     func requestAuthStatus() {
         let session = WCSession.default
         guard session.activationState == .activated, session.isReachable else { return }
-        session.sendMessage(["type": "getAuthStatus"], replyHandler: { reply in
-            DispatchQueue.main.async { self.syncAuthStatus(reply) }
-        }, errorHandler: { error in
-            print("[WC-Watch] getAuthStatus failed: \(error.localizedDescription)")
-        })
-    }
-
-    func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
-        DispatchQueue.main.async {
-            self.syncAuthStatus(applicationContext)
+        Task {
+            do {
+                let reply = try await Self.send(WCPayload(value: ["type": "getAuthStatus"]))
+                syncAuthStatus(reply.value)
+            } catch {
+                print("[WC-Watch] getAuthStatus failed: \(error.localizedDescription)")
+            }
         }
     }
 
@@ -67,7 +89,7 @@ final class WatchConnectivityManager: NSObject, ObservableObject, WCSessionDeleg
 
     private func syncAuthStatus(_ context: [String: Any]) {
         if let isPro = context["isPro"] as? Bool {
-            Task { @MainActor in ProStore.shared.setOwnedOnPhone(isPro) }
+            ProStore.shared.setOwnedOnPhone(isPro)
         }
         if let authed = context["gcAuthenticated"] as? Bool {
             // Detect account change before setting isAuthenticated,
@@ -85,46 +107,66 @@ final class WatchConnectivityManager: NSObject, ObservableObject, WCSessionDeleg
         }
     }
 
-    func sendMessage(_ message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void, errorHandler: @escaping (Error) -> Void) {
-        guard WCSession.default.isReachable else {
-            print("[WC-Watch] sendMessage failed — phone not reachable")
-            errorHandler(NSError(domain: "WCSession", code: -1, userInfo: [NSLocalizedDescriptionKey: "iPhone not reachable"]))
-            return
+    // MARK: - Messages
+
+    /// Sends a message and waits for the phone's reply. Runs off the main
+    /// actor, so WatchConnectivity's reply callbacks never touch main-actor state.
+    @concurrent
+    nonisolated static func send(_ message: WCPayload, timeout: Duration = .seconds(10)) async throws -> WCPayload {
+        let session = WCSession.default
+        guard session.isReachable else {
+            print("[WC-Watch] send failed — phone not reachable")
+            throw WCError.phoneNotReachable
         }
-        print("[WC-Watch] sendMessage: \(message["type"] ?? "?")")
-        WCSession.default.sendMessage(message, replyHandler: replyHandler, errorHandler: errorHandler)
+        print("[WC-Watch] send: \(message.value["type"] ?? "?")")
+        let once = ResumeOnce()
+        return try await withCheckedThrowingContinuation { continuation in
+            let timer = Task {
+                try? await Task.sleep(for: timeout)
+                guard !Task.isCancelled, once.claim() else { return }
+                continuation.resume(throwing: WCError.timeout)
+            }
+            session.sendMessage(message.value, replyHandler: { reply in
+                timer.cancel()
+                guard once.claim() else { return }
+                continuation.resume(returning: WCPayload(value: reply))
+            }, errorHandler: { error in
+                timer.cancel()
+                guard once.claim() else { return }
+                continuation.resume(throwing: error)
+            })
+        }
     }
 
     func transferScore(trackId: String, lapTime: TimeInterval) {
         let info: [String: Any] = ["type": "submitScore", "trackId": trackId, "lapTime": lapTime]
-        if WCSession.default.isReachable {
-            print("[WC-Watch] transferScore via sendMessage: \(trackId) \(lapTime)")
-            WCSession.default.sendMessage(info, replyHandler: { reply in
-                print("[WC-Watch] transferScore reply: \(reply)")
-            }, errorHandler: { error in
-                print("[WC-Watch] transferScore sendMessage failed, falling back to transferUserInfo: \(error.localizedDescription)")
-                WCSession.default.transferUserInfo(info)
-            })
-        } else {
-            print("[WC-Watch] transferScore via transferUserInfo (not reachable): \(trackId) \(lapTime)")
-            WCSession.default.transferUserInfo(info)
-        }
+        sendOrQueue(info, label: "transferScore \(trackId) \(lapTime)")
     }
 
     func transferSectorTimes(trackId: String, times: [TimeInterval?]) {
         let rawTimes = times.map { $0 ?? -1.0 }
         let info: [String: Any] = ["type": "submitSectorTimes", "trackId": trackId, "times": rawTimes]
-        if WCSession.default.isReachable {
-            print("[WC-Watch] transferSectorTimes via sendMessage: \(trackId)")
-            WCSession.default.sendMessage(info, replyHandler: { reply in
-                print("[WC-Watch] transferSectorTimes reply: \(reply)")
-            }, errorHandler: { error in
-                print("[WC-Watch] transferSectorTimes sendMessage failed, falling back: \(error.localizedDescription)")
-                WCSession.default.transferUserInfo(info)
-            })
-        } else {
-            print("[WC-Watch] transferSectorTimes via transferUserInfo (not reachable): \(trackId)")
+        sendOrQueue(info, label: "transferSectorTimes \(trackId)")
+    }
+
+    /// Sends now when the phone is reachable; otherwise, or on failure, queues
+    /// it with transferUserInfo, which WatchConnectivity delivers later.
+    private func sendOrQueue(_ info: [String: Any], label: String) {
+        let payload = WCPayload(value: info)
+        guard WCSession.default.isReachable else {
+            print("[WC-Watch] \(label) via transferUserInfo (not reachable)")
             WCSession.default.transferUserInfo(info)
+            return
+        }
+        Task {
+            do {
+                // Same long limit as sendConfirmed: a slow reply must not queue a second copy.
+                let reply = try await Self.send(payload, timeout: .seconds(600))
+                print("[WC-Watch] \(label) reply: \(reply.value)")
+            } catch {
+                print("[WC-Watch] \(label) failed, falling back to transferUserInfo: \(error.localizedDescription)")
+                WCSession.default.transferUserInfo(payload.value)
+            }
         }
     }
 
@@ -133,32 +175,7 @@ final class WatchConnectivityManager: NSObject, ObservableObject, WCSessionDeleg
     @discardableResult
     func transferScoreAsync(trackId: String, lapTime: TimeInterval) async throws -> Bool {
         let info: [String: Any] = ["type": "submitScore", "trackId": trackId, "lapTime": lapTime]
-        guard WCSession.default.isReachable else {
-            print("[WC-Watch] transferScoreAsync falling back to transferUserInfo (not reachable)")
-            WCSession.default.transferUserInfo(info)
-            return false
-        }
-        do {
-            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-                WCSession.default.sendMessage(info, replyHandler: { reply in
-                    if reply["ok"] as? Bool == true {
-                        print("[WC-Watch] transferScoreAsync confirmed: \(trackId)")
-                        continuation.resume()
-                    } else {
-                        print("[WC-Watch] transferScoreAsync rejected: \(reply)")
-                        continuation.resume(throwing: WCError.submissionFailed)
-                    }
-                }, errorHandler: { error in
-                    print("[WC-Watch] transferScoreAsync error: \(error.localizedDescription)")
-                    continuation.resume(throwing: error)
-                })
-            }
-        } catch {
-            print("[WC-Watch] transferScoreAsync failed, falling back to transferUserInfo: \(error.localizedDescription)")
-            WCSession.default.transferUserInfo(info)
-            return false
-        }
-        return true
+        return await sendConfirmed(info, label: "transferScoreAsync \(trackId)")
     }
 
     /// Returns true only when the phone confirmed the Game Center submission.
@@ -166,31 +183,30 @@ final class WatchConnectivityManager: NSObject, ObservableObject, WCSessionDeleg
     func transferSectorTimesAsync(trackId: String, times: [TimeInterval?]) async throws -> Bool {
         let rawTimes = times.map { $0 ?? -1.0 }
         let info: [String: Any] = ["type": "submitSectorTimes", "trackId": trackId, "times": rawTimes]
+        return await sendConfirmed(info, label: "transferSectorTimesAsync \(trackId)")
+    }
+
+    private func sendConfirmed(_ info: [String: Any], label: String) async -> Bool {
+        let payload = WCPayload(value: info)
         guard WCSession.default.isReachable else {
-            print("[WC-Watch] transferSectorTimesAsync falling back to transferUserInfo")
+            print("[WC-Watch] \(label) falling back to transferUserInfo (not reachable)")
             WCSession.default.transferUserInfo(info)
             return false
         }
         do {
-            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-                WCSession.default.sendMessage(info, replyHandler: { reply in
-                    if reply["ok"] as? Bool == true {
-                        print("[WC-Watch] transferSectorTimesAsync confirmed: \(trackId)")
-                        continuation.resume()
-                    } else {
-                        print("[WC-Watch] transferSectorTimesAsync rejected")
-                        continuation.resume(throwing: WCError.submissionFailed)
-                    }
-                }, errorHandler: { error in
-                    print("[WC-Watch] transferSectorTimesAsync error: \(error.localizedDescription)")
-                    continuation.resume(throwing: error)
-                })
+            // A long limit: WatchConnectivity reports its own failure, and
+            // giving up early on a slow confirm would submit twice.
+            let reply = try await Self.send(payload, timeout: .seconds(600))
+            guard reply.value["ok"] as? Bool == true else {
+                print("[WC-Watch] \(label) rejected: \(reply.value)")
+                throw WCError.submissionFailed
             }
+            print("[WC-Watch] \(label) confirmed")
+            return true
         } catch {
-            print("[WC-Watch] transferSectorTimesAsync failed, falling back to transferUserInfo: \(error.localizedDescription)")
-            WCSession.default.transferUserInfo(info)
+            print("[WC-Watch] \(label) failed, falling back to transferUserInfo: \(error.localizedDescription)")
+            WCSession.default.transferUserInfo(payload.value)
             return false
         }
-        return true
     }
 }

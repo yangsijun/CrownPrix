@@ -2,6 +2,7 @@ import CoreGraphics
 import XCTest
 @testable import CrownPrix_Watch_App
 
+@MainActor
 final class TrackPipelineTests: XCTestCase {
 
     func testAllTrackSVGsExist() {

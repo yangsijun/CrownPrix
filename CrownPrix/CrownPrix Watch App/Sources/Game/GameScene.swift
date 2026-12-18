@@ -30,13 +30,24 @@ final class GameScene: SKScene, ObservableObject {
     private var resumeLastCount: Int = -1
     private(set) var isResuming = false
 
+    // SpriteKit's initializers and callbacks are not actor-annotated on watchOS,
+    // but SpriteKit always runs them on the main thread. The overrides are
+    // nonisolated to match, and assume the main actor for their bodies.
+    nonisolated override init() { super.init() }
+    nonisolated override init(size: CGSize) { super.init(size: size) }
+    nonisolated required init?(coder aDecoder: NSCoder) { super.init(coder: aDecoder) }
+
     func configure(trackId: String, trackData: TrackData) {
         self.trackId = trackId
         self.trackData = trackData
     }
 
-    override func sceneDidLoad() {
+    nonisolated override func sceneDidLoad() {
         super.sceneDidLoad()
+        MainActor.assumeIsolated { sceneLoaded() }
+    }
+
+    private func sceneLoaded() {
         backgroundColor = SKColor(white: 0.12, alpha: 1)
         physicsWorld.gravity = .zero
         setupIfNeeded()
@@ -184,7 +195,11 @@ final class GameScene: SKScene, ObservableObject {
         isPaused = false
     }
 
-    override func update(_ currentTime: TimeInterval) {
+    nonisolated override func update(_ currentTime: TimeInterval) {
+        MainActor.assumeIsolated { step(currentTime) }
+    }
+
+    private func step(_ currentTime: TimeInterval) {
         setupIfNeeded()
 
         let dt = lastUpdateTime > 0 ? currentTime - lastUpdateTime : 1.0 / Double(GameConfig.targetFrameRate)
@@ -257,7 +272,11 @@ final class GameScene: SKScene, ObservableObject {
         }
     }
 
-    override func didSimulatePhysics() {
+    nonisolated override func didSimulatePhysics() {
+        MainActor.assumeIsolated { afterPhysics() }
+    }
+
+    private func afterPhysics() {
         guard let physics = physicsEngine else { return }
         cameraController?.update(
             carPosition: physics.carPosition,

@@ -23,18 +23,6 @@ struct LeaderboardData {
     let totalPlayerCount: Int
 }
 
-private final class ResumeOnce: @unchecked Sendable {
-    private let lock = NSLock()
-    private var resumed = false
-    func claim() -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        guard !resumed else { return false }
-        resumed = true
-        return true
-    }
-}
-
 final class GameCenterManager: ObservableObject {
     static let shared = GameCenterManager()
     @Published var isAuthenticated: Bool = false
@@ -316,23 +304,7 @@ final class GameCenterManager: ObservableObject {
         _ message: [String: Any],
         timeout: TimeInterval = 10
     ) async throws -> [String: Any] {
-        let once = ResumeOnce()
-        return try await withCheckedThrowingContinuation { continuation in
-            let timeoutTask = Task {
-                try? await Task.sleep(for: .seconds(timeout))
-                guard !Task.isCancelled, once.claim() else { return }
-                continuation.resume(throwing: WCError.timeout)
-            }
-            WatchConnectivityManager.shared.sendMessage(message, replyHandler: { reply in
-                timeoutTask.cancel()
-                guard once.claim() else { return }
-                continuation.resume(returning: reply)
-            }, errorHandler: { error in
-                timeoutTask.cancel()
-                guard once.claim() else { return }
-                continuation.resume(throwing: error)
-            })
-        }
+        try await WatchConnectivityManager.send(WCPayload(value: message), timeout: .seconds(timeout)).value
     }
 
     private var isRunningTests: Bool {

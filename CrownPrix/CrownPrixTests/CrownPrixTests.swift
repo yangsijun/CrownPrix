@@ -2,6 +2,7 @@ import XCTest
 import CoreGraphics
 @testable import CrownPrix_Watch_App
 
+@MainActor
 final class CrownPrixTests: XCTestCase {
     func testResourcesAccessible() {
         let url = BundleHelper.svgURL(name: "RaceCircuitMonaco", bundle: Bundle.main)

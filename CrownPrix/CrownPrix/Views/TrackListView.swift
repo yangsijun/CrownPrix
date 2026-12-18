@@ -74,18 +74,25 @@ struct TrackListView: View {
         guard GameCenterManager.shared.isAuthenticated else { return }
         await withTaskGroup(of: (String, LeaderboardEntry?).self) { group in
             for meta in tracks {
+                let trackId = meta.id
+                let leaderboardId = meta.leaderboardId
                 group.addTask {
-                    let result = await GameCenterManager.shared.loadLeaderboard(leaderboardId: meta.leaderboardId, topCount: 1)
-                    if let localDict = result["localPlayer"] as? [String: Any] {
-                        return (meta.id, LeaderboardEntry.from(localDict))
-                    }
-                    return (meta.id, nil)
+                    (trackId, await Self.localEntry(leaderboardId: leaderboardId))
                 }
             }
             for await (trackId, entry) in group {
                 if let entry { localEntries[trackId] = entry }
             }
         }
+    }
+
+    /// GameKit's reply is a plain dictionary, so it is read on the main actor
+    /// and only the Sendable entry leaves it.
+    @MainActor
+    private static func localEntry(leaderboardId: String) async -> LeaderboardEntry? {
+        let result = await GameCenterManager.shared.loadLeaderboard(leaderboardId: leaderboardId, topCount: 1)
+        guard let localDict = result["localPlayer"] as? [String: Any] else { return nil }
+        return LeaderboardEntry.from(localDict)
     }
 
     private func rankColor(for rank: Int) -> Color {

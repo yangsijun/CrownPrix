@@ -1,6 +1,8 @@
 import GameKit
 import WatchConnectivity
 
+/// Main-actor state. WatchConnectivity calls the delegate methods on its own
+/// queue, so they are nonisolated and hop to the main actor.
 final class PhoneConnectivityManager: NSObject, ObservableObject, WCSessionDelegate {
     static let shared = PhoneConnectivityManager()
 
@@ -17,23 +19,19 @@ final class PhoneConnectivityManager: NSObject, ObservableObject, WCSessionDeleg
     private var lastProStatus: Bool?
 
     func sendAuthStatus(_ authenticated: Bool, playerID: String = "") {
-        DispatchQueue.main.async {
-            self.lastAuthStatus = (authenticated, playerID)
-            self.pushContext()
-        }
+        lastAuthStatus = (authenticated, playerID)
+        pushContext()
     }
 
     /// The watch checks StoreKit itself too; this covers a watch that cannot
     /// see the purchase yet.
     func sendProStatus(_ isPro: Bool) {
-        DispatchQueue.main.async {
-            self.lastProStatus = isPro
-            self.pushContext()
-        }
+        lastProStatus = isPro
+        pushContext()
     }
 
     /// updateApplicationContext replaces the whole context, so every value the
-    /// watch needs goes out together. Main thread only.
+    /// watch needs goes out together.
     private func pushContext() {
         let session = WCSession.default
         // GameKit often answers before activation finishes; isPaired and
@@ -60,22 +58,34 @@ final class PhoneConnectivityManager: NSObject, ObservableObject, WCSessionDeleg
         }
     }
 
-    private func resendAuthStatus() {
-        DispatchQueue.main.async { self.pushContext() }
-    }
+    // MARK: - Delegate (WatchConnectivity's queue)
 
-    func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: (any Error)?) {
-        if activationState == .activated { resendAuthStatus() }
+    nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: (any Error)?) {
+        guard activationState == .activated else { return }
+        Task { @MainActor in self.pushContext() }
     }
-    func sessionWatchStateDidChange(_ session: WCSession) {
-        resendAuthStatus()
+    nonisolated func sessionWatchStateDidChange(_ session: WCSession) {
+        Task { @MainActor in self.pushContext() }
     }
-    func sessionDidBecomeInactive(_ session: WCSession) {}
-    func sessionDidDeactivate(_ session: WCSession) {
+    nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}
+    nonisolated func sessionDidDeactivate(_ session: WCSession) {
         WCSession.default.activate()
     }
 
-    func session(_ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
+    nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
+        let payload = WCPayload(value: message)
+        let reply = WCReply(send: replyHandler)
+        Task { @MainActor in self.handleMessage(payload.value, replyHandler: reply.send) }
+    }
+
+    nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
+        let payload = WCPayload(value: userInfo)
+        Task { @MainActor in self.handleUserInfo(payload.value) }
+    }
+
+    // MARK: - Handlers (main actor)
+
+    private func handleMessage(_ message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
         guard let type = message["type"] as? String else {
             replyHandler(["error": "missing type"])
             return
@@ -325,7 +335,7 @@ final class PhoneConnectivityManager: NSObject, ObservableObject, WCSessionDeleg
         Task { @MainActor in LapStore.shared.add(trace) }
     }
 
-    func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
+    private func handleUserInfo(_ userInfo: [String: Any]) {
         guard let type = userInfo["type"] as? String else { return }
         print("[WC-Phone] received userInfo: \(type)")
 

@@ -1,6 +1,7 @@
 import XCTest
 @testable import CrownPrix_Watch_App
 
+@MainActor
 final class LapRecordingTests: XCTestCase {
     func testRecordsFirstArrivalAtEachPoint() throws {
         let recorder = LapRecorder(pointCount: 10)
@@ -57,5 +58,18 @@ final class LapRecordingTests: XCTestCase {
         defaults.set(true, forKey: "pro.active")
         XCTAssertEqual(CarStyle.active.body, .teal)
         XCTAssertEqual(CarStyle.active.number, 44)
+    }
+
+    /// SpriteKit calls the scene's nonisolated overrides; their bodies assume
+    /// the main actor. Swift 6 checks that at run time, so drive a few frames.
+    func testGameSceneRunsFramesOnTheMainActor() throws {
+        let scene = GameScene(size: CGSize(width: 400, height: 480))
+        scene.configure(trackId: "suzuka", trackData: try TrackLoader.loadTrackData(trackId: "suzuka"))
+        for frame in 0..<5 {
+            scene.update(Double(frame) / 30)
+            scene.didSimulatePhysics()
+        }
+        XCTAssertNotNil(scene.lapDetector)
+        XCTAssertNotNil(CarNode.create(style: .standard).children.first)
     }
 }
