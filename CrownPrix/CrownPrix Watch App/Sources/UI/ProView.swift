@@ -4,6 +4,11 @@ import SwiftUI
 struct ProView: View {
     @ObservedObject private var store = ProStore.shared
     @State private var isWorking = false
+    /// Set once a purchase here ends without Pro. The watch store can refuse
+    /// an account the phone accepts ("Account Not In This Store"), and that
+    /// system alert may come back as a cancel, so any unfinished attempt
+    /// points to the iPhone, whose purchase unlocks this watch too.
+    @State private var attemptFailed = false
 
     var body: some View {
         ScrollView {
@@ -29,6 +34,7 @@ struct ProView: View {
                             isWorking = true
                             await store.purchase()
                             isWorking = false
+                            if !store.isPro { attemptFailed = true }
                         }
                     } label: {
                         if isWorking {
@@ -41,10 +47,17 @@ struct ProView: View {
                     .tint(.red)
                     .disabled(store.product == nil || isWorking)
 
-                    Text("You can also unlock it in the iPhone app.")
-                        .font(.system(size: 10))
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
+                    if attemptFailed {
+                        Label("Couldn't buy here? Buy Pro in the iPhone app. It unlocks this watch too.",
+                              systemImage: "iphone")
+                            .font(.footnote)
+                            .multilineTextAlignment(.center)
+                    } else {
+                        Text("You can also unlock it in the iPhone app.")
+                            .font(.system(size: 10))
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
                 }
 
                 Button("Restore") {
@@ -66,7 +79,7 @@ struct ProView: View {
         )) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text(store.errorMessage ?? "")
+            Text((store.errorMessage ?? "") + "\n\nYou can also buy Pro in the iPhone app. It unlocks this watch too.")
         }
     }
 }
