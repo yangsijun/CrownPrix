@@ -1,0 +1,24 @@
+# What ship.py reads. Everything else is derived.
+# One store at the repo root; `project:` is the dir holding CrownPrix.xcodeproj.
+version: "3.0.0"
+
+app:
+  ios:
+    project: CrownPrix
+    xcodeproj: null
+    scheme: CrownPrix          # the iOS app embeds the watch app
+    team_id: 9ZMW52M7L5
+    asc_profile: yangsijun     # the default profile; it can see app 6758554134
+    asc_app_id: "6758554134"
+    build_id: null
+    testflight_groups:
+      - e18cdfbc-38aa-4dc2-a77c-d4a0aad92cd1   # "Crown Prix" internal group, no review
+    require_files: []
+
+locales:
+  - en-GB
+  - en-US
+  - ko
+
+targets:
+  - iphone65

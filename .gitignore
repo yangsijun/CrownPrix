@@ -15,3 +15,6 @@ screenshots/framed/
 screenshots/shots/
 screenshots/shots-ko/
 screenshots/shots-watch/
+
+# ship-app build artifacts
+store/build/

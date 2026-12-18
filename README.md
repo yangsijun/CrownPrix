@@ -11,7 +11,7 @@ Steer with the Digital Crown. Race 24 real-world circuits. Climb the global lead
 ## Features
 
 - **Digital Crown Steering** -- Turn the crown to steer. Intuitive analog control built for the wrist.
-- **24 Real-World Circuits** -- Every track from the current F1 calendar, faithfully recreated from SVG data.
+- **24 Real-World Circuits** -- Track layouts recreated from real circuit geometry and SVG data.
 - **Sector Timing** -- Three sectors per track with purple (personal best) sector indicators.
 - **Game Center Leaderboards** -- Global rankings for every circuit. See where you stand.
 - **iOS Companion App** -- Browse leaderboards, view rankings, and jump into races from your iPhone.
