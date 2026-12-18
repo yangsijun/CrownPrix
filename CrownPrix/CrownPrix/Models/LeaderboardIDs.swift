@@ -9,7 +9,7 @@ import Foundation
 /// After bumping: run scripts/create_leaderboards.py to create the new boards,
 /// then scripts/archive_leaderboards.py once the release is live.
 enum LeaderboardIDs {
-    static let generation = 2
+    static let generation = 3
 
     private static let prefix = "cp\(generation)"
 
