@@ -96,12 +96,12 @@ struct TrackSelectView: View {
                     }
                     HStack(spacing: 8) {
                         if let best = bestTimes[metadata.id] {
-                            Text(TimeFormatter.format(best))
-                                .foregroundStyle(.yellow)
                             if let rank = localRanks[metadata.id] {
                                 Text("P\(rank)")
                                     .foregroundStyle(rankColor(for: rank))
                             }
+                            Text(TimeFormatter.format(best))
+                                .foregroundStyle(.yellow)
                         } else {
                             Text("—")
                                 .foregroundStyle(.tertiary)
