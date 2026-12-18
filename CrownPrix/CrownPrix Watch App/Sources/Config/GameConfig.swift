@@ -28,11 +28,9 @@ enum GameConfig {
     static let wallBounceDistance: CGFloat = 2.0
 
     // MARK: - Camera
-    // Zoomed out and looking ahead 1.27 times as far as before the real-length
-    // scale, in step with the speeds, so the road ahead is on screen as long.
-    static let cameraScale: CGFloat = 0.57
+    static let cameraScale: CGFloat = 0.45
     static let cameraSmoothSpeed: CGFloat = 8.0
-    static let cameraLookAheadOffset: CGFloat = 46.0
+    static let cameraLookAheadOffset: CGFloat = 36.0
 
     // MARK: - Collision & Lap
     static let segmentSearchWindow: Int = 40
