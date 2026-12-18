@@ -10,7 +10,7 @@ Centralized game constants and per-track configuration. All tunable parameters l
 
 | File | Description |
 |------|-------------|
-| `GameConfig.swift` | All game constants: steering (maxTurnRate, smoothSpeed, deadZone, curveExponent), speed (max 228, min 89, accel 190), track (roadHalfWidth 16, collisionHalfWidth 20, unitsPerMetre 1.65, pointCount 800), camera (scale 0.45, lookAhead 36), timing (30 FPS), display (speedScale 12.0) |
+| `GameConfig.swift` | All game constants: steering (maxTurnRate, smoothSpeed, deadZone, curveExponent), speed (max 228, min 89, accel 190), track (roadHalfWidth 16, collisionHalfWidth 20, unitsPerMetre 1.65, pointCount 800), camera (scale 0.57, lookAhead 46), timing (30 FPS), display (speedScale 12.0) |
 | `SectorConfig.swift` | Per-track sector boundaries as fractional positions (sector1End, sector2End) and start offsets for all 24+1 tracks; converts to segment indices via `boundaries(trackId:segmentCount:)` |
 
 ## For AI Agents
