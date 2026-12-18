@@ -26,8 +26,16 @@ enum GCError: Error {
     case unknownTrack
 }
 
+/// A lap score Game Center accepted, so lists can refresh that track.
+struct ScoreSubmission: Equatable {
+    let trackId: String
+    let lapTime: TimeInterval
+    let id = UUID()
+}
+
 final class GameCenterManager: ObservableObject {
     static let shared = GameCenterManager()
+    @Published private(set) var lastSubmission: ScoreSubmission?
     @Published var isAuthenticated = false
 
     func authenticate() {
@@ -70,6 +78,7 @@ final class GameCenterManager: ObservableObject {
         print("[GC] submitting score \(score) to \(leaderboardId)")
         try await GKLeaderboard.submitScore(score, context: 0, player: GKLocalPlayer.local, leaderboardIDs: [leaderboardId])
         print("[GC] score submitted OK: \(score) -> \(leaderboardId)")
+        lastSubmission = ScoreSubmission(trackId: trackId, lapTime: lapTime)
     }
 
     func submitSectorTimes(trackId: String, times: [TimeInterval?]) async throws {

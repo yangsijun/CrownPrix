@@ -170,4 +170,16 @@ final class QATests: XCTestCase {
     func testTimeFormatterSubMinute() {
         XCTAssertEqual(TimeFormatter.format(42.567), "0:42.567")
     }
+
+    /// The track list shows the last known rank at once; nil means no entry,
+    /// and an account change must not leave the old player's ranks behind.
+    func testCachedRanksUpdateRemoveAndClearOnAccountChange() {
+        PersistenceManager.clearAllRecords()
+        PersistenceManager.setCachedRank(7, trackId: "suzuka")
+        PersistenceManager.setCachedRank(2, trackId: "monaco")
+        PersistenceManager.setCachedRank(nil, trackId: "monaco")
+        XCTAssertEqual(PersistenceManager.cachedRanks(), ["suzuka": 7])
+        PersistenceManager.clearAllRecords()
+        XCTAssertEqual(PersistenceManager.cachedRanks(), [:])
+    }
 }

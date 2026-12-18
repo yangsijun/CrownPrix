@@ -4,12 +4,17 @@ struct TrackSelectView: View {
     var onTrackSelected: (TrackMetadata) -> Void
     var onBack: (() -> Void)? = nil
     var initialTrackId: String? = nil
+    /// The race just finished, if the player came here from its result:
+    /// that track's rank is read only after its score submission ends.
+    var pendingSubmission: Task<Void, Never>? = nil
+    var submittedTrackId: String? = nil
+    var submittedLapTime: TimeInterval? = nil
 
     private let tracks = TrackRegistry.allTracks
     @State private var trackDataCache: [String: TrackData] = [:]
     @State private var selectedTrackId: String?
     @State private var bestTimes: [String: TimeInterval] = [:]
-    @State private var localRanks: [String: Int] = [:]
+    @State private var localRanks: [String: Int] = PersistenceManager.cachedRanks()
     @State private var carColor = CarStyle.active.body
     @State private var showingPro = false
     @ObservedObject private var pro = ProStore.shared
@@ -202,21 +207,37 @@ struct TrackSelectView: View {
         #else
         guard GameCenterManager.shared.isAuthenticated else { return }
         #endif
-        var ranks: [String: Int] = [:]
-        await withTaskGroup(of: (String, Int?).self) { group in
-            for meta in tracks {
+        // Each track updates as soon as its answer arrives; the cached rank
+        // stays on screen until then.
+        await withTaskGroup(of: Void.self) { group in
+            for meta in tracks where meta.id != submittedTrackId {
+                group.addTask { await refreshRank(meta) }
+            }
+            if let trackId = submittedTrackId, let meta = tracks.first(where: { $0.id == trackId }) {
+                let submission = pendingSubmission
+                let lapTime = submittedLapTime
                 group.addTask {
-                    let rank = try? await GameCenterManager.shared
-                        .loadLeaderboard(leaderboardId: meta.leaderboardId, topCount: 1)
-                        .localPlayer?.rank
-                    return (meta.id, rank)
+                    await submission?.value
+                    await refreshRank(meta, expecting: lapTime)
                 }
             }
-            for await (trackId, rank) in group {
-                if let rank { ranks[trackId] = rank }
-            }
         }
-        localRanks = ranks
+    }
+
+    /// Reads the player's rank on one board. With `lapTime`, retries a few
+    /// times while Game Center has not caught up with that score yet.
+    private func refreshRank(_ meta: TrackMetadata, expecting lapTime: TimeInterval? = nil) async {
+        let attempts = lapTime == nil ? 1 : 4
+        for attempt in 0..<attempts {
+            if attempt > 0 { try? await Task.sleep(for: .seconds(2)) }
+            // A failed load keeps the cached rank rather than blanking it.
+            guard let data = try? await GameCenterManager.shared
+                .loadLeaderboard(leaderboardId: meta.leaderboardId, topCount: 1) else { return }
+            let rank = data.localPlayer?.rank
+            localRanks[meta.id] = rank
+            PersistenceManager.setCachedRank(rank, trackId: meta.id)
+            guard let lapTime, (data.localPlayer?.lapTime ?? .infinity) > lapTime else { return }
+        }
     }
 
     private func rankColor(for rank: Int) -> Color {

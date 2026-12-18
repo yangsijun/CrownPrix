@@ -1,8 +1,10 @@
+import GameKit
 import SwiftUI
 
 struct TrackListView: View {
     private let tracks = TrackRegistry.allTracks
-    @State private var localEntries: [String: LeaderboardEntry] = [:]
+    @State private var localEntries: [String: LeaderboardEntry] = Self.cachedEntries()
+    @ObservedObject private var gcManager = GameCenterManager.shared
     @Binding var showingAbout: Bool
 
     var body: some View {
@@ -61,6 +63,11 @@ struct TrackListView: View {
         .navigationTitle("Crown Prix")
         .refreshable { await loadLocalEntries() }
         .task { await loadLocalEntries() }
+        // A lap the watch just sent: show its new rank without a manual refresh.
+        .onChange(of: gcManager.lastSubmission) { _, submission in
+            guard let submission else { return }
+            Task { await refreshEntry(trackId: submission.trackId, expecting: submission.lapTime) }
+        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showingAbout = true } label: {
@@ -72,27 +79,46 @@ struct TrackListView: View {
 
     private func loadLocalEntries() async {
         guard GameCenterManager.shared.isAuthenticated else { return }
-        await withTaskGroup(of: (String, LeaderboardEntry?).self) { group in
+        // Each track updates as its answer arrives; cached entries stay until then.
+        await withTaskGroup(of: Void.self) { group in
             for meta in tracks {
                 let trackId = meta.id
-                let leaderboardId = meta.leaderboardId
-                group.addTask {
-                    (trackId, await Self.localEntry(leaderboardId: leaderboardId))
-                }
-            }
-            for await (trackId, entry) in group {
-                if let entry { localEntries[trackId] = entry }
+                group.addTask { await refreshEntry(trackId: trackId) }
             }
         }
     }
 
-    /// GameKit's reply is a plain dictionary, so it is read on the main actor
-    /// and only the Sendable entry leaves it.
-    @MainActor
-    private static func localEntry(leaderboardId: String) async -> LeaderboardEntry? {
-        let result = await GameCenterManager.shared.loadLeaderboard(leaderboardId: leaderboardId, topCount: 1)
-        guard let localDict = result["localPlayer"] as? [String: Any] else { return nil }
-        return LeaderboardEntry.from(localDict)
+    /// Reads the player's entry on one board. With `lapTime`, retries a few
+    /// times while Game Center has not caught up with that score yet.
+    private func refreshEntry(trackId: String, expecting lapTime: TimeInterval? = nil) async {
+        guard let meta = TrackRegistry.track(byId: trackId) else { return }
+        let attempts = lapTime == nil ? 1 : 4
+        for attempt in 0..<attempts {
+            if attempt > 0 { try? await Task.sleep(for: .seconds(2)) }
+            let result = await GameCenterManager.shared.loadLeaderboard(leaderboardId: meta.leaderboardId, topCount: 1)
+            // A failed load keeps what is on screen rather than blanking it.
+            guard result["error"] as? Bool != true else { return }
+            let entry = (result["localPlayer"] as? [String: Any]).flatMap(LeaderboardEntry.from)
+            localEntries[trackId] = entry
+            Self.saveCachedEntries(localEntries)
+            guard let lapTime, (entry?.lapTime ?? .infinity) > lapTime else { return }
+        }
+    }
+
+    // MARK: - Last known entries
+
+    /// Per Game Center player, so another account never sees these ranks.
+    private static var cacheKey: String {
+        "localEntry.cache.\(GKLocalPlayer.local.gamePlayerID)"
+    }
+
+    private static func cachedEntries() -> [String: LeaderboardEntry] {
+        let stored = UserDefaults.standard.dictionary(forKey: cacheKey) as? [String: [String: Any]] ?? [:]
+        return stored.compactMapValues(LeaderboardEntry.from)
+    }
+
+    private static func saveCachedEntries(_ entries: [String: LeaderboardEntry]) {
+        UserDefaults.standard.set(entries.mapValues(\.asDictionary), forKey: cacheKey)
     }
 
     private func rankColor(for rank: Int) -> Color {

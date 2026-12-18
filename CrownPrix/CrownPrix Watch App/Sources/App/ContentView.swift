@@ -13,13 +13,19 @@ struct ContentView: View {
     @State private var lastTrackId: String?
     @State private var lastResultData: RaceCompletionData?
     @State private var scoreSubmissionTask: Task<Void, Never>?
+    /// Set when the track list is opened from a result, so it can wait for
+    /// that race's submission before reading the rank.
+    @State private var rankRefresh: RaceCompletionData?
 
     var body: some View {
         switch screen {
         case .home:
             TabView {
                 NavigationStack {
-                    HomeView(onStart: { screen = .trackSelect })
+                    HomeView(onStart: {
+                        rankRefresh = nil
+                        screen = .trackSelect
+                    })
                 }
 
                 NavigationStack {
@@ -39,11 +45,15 @@ struct ContentView: View {
             NavigationStack {
                 TrackSelectView(
                     onTrackSelected: { metadata in
+                        rankRefresh = nil
                         lastTrackId = metadata.id
                         screen = .race(trackId: metadata.id)
                     },
                     onBack: { screen = .home },
-                    initialTrackId: lastTrackId
+                    initialTrackId: lastTrackId,
+                    pendingSubmission: rankRefresh == nil ? nil : scoreSubmissionTask,
+                    submittedTrackId: rankRefresh?.trackId,
+                    submittedLapTime: rankRefresh?.lapTime
                 )
             }
 
@@ -58,7 +68,10 @@ struct ContentView: View {
             ResultView(
                 data: data,
                 onRetry: { screen = .race(trackId: data.trackId) },
-                onBackToTracks: { screen = .trackSelect },
+                onBackToTracks: {
+                    rankRefresh = data
+                    screen = .trackSelect
+                },
                 onShowLeaderboard: {
                     if let track = TrackRegistry.track(byId: data.trackId) {
                         screen = .trackLeaderboard(trackId: data.trackId, trackName: track.displayName)

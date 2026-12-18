@@ -103,7 +103,24 @@ enum PersistenceManager {
         print("[Persist] cleared sector \(sector) record for \(trackId) (deleted server-side)")
     }
 
+    // MARK: - Last known ranks
+
+    private static let rankCacheKey = "rank.cache"
+
+    /// The last Game Center rank seen per track, shown while a fresh one loads.
+    static func cachedRanks() -> [String: Int] {
+        UserDefaults.standard.dictionary(forKey: rankCacheKey) as? [String: Int] ?? [:]
+    }
+
+    /// nil removes the track: the player has no entry on that board.
+    static func setCachedRank(_ rank: Int?, trackId: String) {
+        var ranks = cachedRanks()
+        ranks[trackId] = rank
+        UserDefaults.standard.set(ranks, forKey: rankCacheKey)
+    }
+
     static func clearAllRecords() {
+        UserDefaults.standard.removeObject(forKey: rankCacheKey)
         for track in TrackRegistry.allTracks {
             UserDefaults.standard.removeObject(forKey: "bestTime.\(track.id)")
             UserDefaults.standard.removeObject(forKey: "uploadedMs.\(track.id)")
