@@ -7,43 +7,42 @@ enum SectorConfig {
         let sector2End: Double
     }
 
-    // Track SVGs start on their start line (bacinger geometry with the start
-    // and sector lines carried over from the earlier game-telemetry data), so
-    // startOffset is 0. Istanbul and Madrid take the timing line and both
-    // sector lines from real qualifying position data (2021 and 2026), whose
-    // timing line sits just before the SVG's first point.
+    // Timing line and sector lines from real qualifying position data (see
+    // docs/dev-circuits.md). startOffset is 0 where the SVG already starts
+    // within about 50 m of the timing line. Sepang keeps the F1 2022 game's
+    // lines: no recent qualifying data exists.
     static func layout(for trackId: String) -> TrackLayout {
         switch trackId {
-        case "albertpark":        return TrackLayout(startOffset: 0.00, sector1End: 0.332, sector2End: 0.680)
-        case "shanghai":          return TrackLayout(startOffset: 0.00, sector1End: 0.272, sector2End: 0.695)
-        case "suzuka":            return TrackLayout(startOffset: 0.00, sector1End: 0.330, sector2End: 0.671)
-        case "bahrain":           return TrackLayout(startOffset: 0.00, sector1End: 0.300, sector2End: 0.685)
-        case "jeddah":            return TrackLayout(startOffset: 0.00, sector1End: 0.331, sector2End: 0.663)
-        case "miami":             return TrackLayout(startOffset: 0.00, sector1End: 0.325, sector2End: 0.662)
-        case "gillesvilleneuve":  return TrackLayout(startOffset: 0.00, sector1End: 0.353, sector2End: 0.681)
-        case "monaco":            return TrackLayout(startOffset: 0.00, sector1End: 0.278, sector2End: 0.649)
-        case "catalunya":         return TrackLayout(startOffset: 0.00, sector1End: 0.335, sector2End: 0.681)
-        case "redbull":           return TrackLayout(startOffset: 0.00, sector1End: 0.334, sector2End: 0.678)
-        case "silverstone":       return TrackLayout(startOffset: 0.00, sector1End: 0.313, sector2End: 0.708)
-        case "spa":               return TrackLayout(startOffset: 0.00, sector1End: 0.293, sector2End: 0.688)
-        case "hungaroring":       return TrackLayout(startOffset: 0.00, sector1End: 0.329, sector2End: 0.673)
-        case "zandvoort":         return TrackLayout(startOffset: 0.00, sector1End: 0.296, sector2End: 0.681)
-        case "monza":             return TrackLayout(startOffset: 0.00, sector1End: 0.353, sector2End: 0.678)
+        case "albertpark":        return TrackLayout(startOffset: 0.00, sector1End: 0.331, sector2End: 0.602)
+        case "shanghai":          return TrackLayout(startOffset: 0.00, sector1End: 0.261, sector2End: 0.549)
+        case "suzuka":            return TrackLayout(startOffset: 0.00, sector1End: 0.379, sector2End: 0.814)
+        case "bahrain":           return TrackLayout(startOffset: 0.00, sector1End: 0.332, sector2End: 0.739)
+        case "jeddah":            return TrackLayout(startOffset: 0.00, sector1End: 0.340, sector2End: 0.673)
+        case "miami":             return TrackLayout(startOffset: 0.974, sector1End: 0.337, sector2End: 0.685)
+        case "gillesvilleneuve":  return TrackLayout(startOffset: 0.00, sector1End: 0.251, sector2End: 0.572)
+        case "monaco":            return TrackLayout(startOffset: 0.045, sector1End: 0.319, sector2End: 0.740)
+        case "catalunya":         return TrackLayout(startOffset: 0.00, sector1End: 0.348, sector2End: 0.728)
+        case "redbull":           return TrackLayout(startOffset: 0.00, sector1End: 0.285, sector2End: 0.673)
+        case "silverstone":       return TrackLayout(startOffset: 0.00, sector1End: 0.309, sector2End: 0.728)
+        case "spa":               return TrackLayout(startOffset: 0.00, sector1End: 0.326, sector2End: 0.726)
+        case "hungaroring":       return TrackLayout(startOffset: 0.00, sector1End: 0.398, sector2End: 0.747)
+        case "zandvoort":         return TrackLayout(startOffset: 0.00, sector1End: 0.347, sector2End: 0.689)
+        case "monza":             return TrackLayout(startOffset: 0.00, sector1End: 0.325, sector2End: 0.639)
         case "madring":           return TrackLayout(startOffset: 0.96, sector1End: 0.340, sector2End: 0.720)
-        case "baku":              return TrackLayout(startOffset: 0.00, sector1End: 0.237, sector2End: 0.639)
-        case "marinabay":         return TrackLayout(startOffset: 0.00, sector1End: 0.294, sector2End: 0.737)
-        case "americas":          return TrackLayout(startOffset: 0.00, sector1End: 0.236, sector2End: 0.642)
-        case "hermanosrodriguez": return TrackLayout(startOffset: 0.00, sector1End: 0.300, sector2End: 0.687)
-        case "interlagos":        return TrackLayout(startOffset: 0.00, sector1End: 0.244, sector2End: 0.725)
-        case "lasvegas":          return TrackLayout(startOffset: 0.00, sector1End: 0.453, sector2End: 0.742)
-        case "losail":            return TrackLayout(startOffset: 0.00, sector1End: 0.351, sector2End: 0.691)
-        case "abudhabi":          return TrackLayout(startOffset: 0.00, sector1End: 0.273, sector2End: 0.626)
-        case "portimao":          return TrackLayout(startOffset: 0.00, sector1End: 0.310, sector2End: 0.670)
+        case "baku":              return TrackLayout(startOffset: 0.00, sector1End: 0.341, sector2End: 0.672)
+        case "marinabay":         return TrackLayout(startOffset: 0.00, sector1End: 0.333, sector2End: 0.701)
+        case "americas":          return TrackLayout(startOffset: 0.00, sector1End: 0.303, sector2End: 0.714)
+        case "hermanosrodriguez": return TrackLayout(startOffset: 0.00, sector1End: 0.450, sector2End: 0.797)
+        case "interlagos":        return TrackLayout(startOffset: 0.00, sector1End: 0.289, sector2End: 0.736)
+        case "lasvegas":          return TrackLayout(startOffset: 0.00, sector1End: 0.274, sector2End: 0.550)
+        case "losail":            return TrackLayout(startOffset: 0.955, sector1End: 0.387, sector2End: 0.680)
+        case "abudhabi":          return TrackLayout(startOffset: 0.00, sector1End: 0.230, sector2End: 0.676)
+        case "portimao":          return TrackLayout(startOffset: 0.00, sector1End: 0.318, sector2End: 0.671)
         case "sepang":            return TrackLayout(startOffset: 0.00, sector1End: 0.350, sector2End: 0.689)
-        case "imola":             return TrackLayout(startOffset: 0.00, sector1End: 0.366, sector2End: 0.691)
+        case "imola":             return TrackLayout(startOffset: 0.00, sector1End: 0.364, sector2End: 0.691)
         case "istanbul":          return TrackLayout(startOffset: 0.965, sector1End: 0.365, sector2End: 0.747)
         #if DEBUG
-        case "dev":               return TrackLayout(startOffset: 0.00, sector1End: 0.299, sector2End: 0.683)
+        case "dev":               return TrackLayout(startOffset: 0.00, sector1End: 0.332, sector2End: 0.739)
         #endif
         default:                  return TrackLayout(startOffset: 0.00, sector1End: 0.333, sector2End: 0.667)
         }

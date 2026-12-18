@@ -26,8 +26,8 @@ projects the GeoJSON to metres, north up (SVG y points south; the pipeline
 flips it so the game shows north up), fits the previous game track onto it
 and carries the start line and both sector boundaries across, takes the
 racing direction from the previous lap order, and writes the outline
-starting on the start line, so `startOffset` is 0 except for Istanbul and
-Madrid (below). Fits agreed to 1.5–5 m on average, except where the circuit
+starting on the start line, so `startOffset` is mostly 0 (see
+Timing and sector lines). Fits agreed to 1.5–5 m on average, except where the circuit
 has since changed (Singapore, Barcelona, Madrid) or the old outline was
 stylised (Baku).
 
@@ -36,20 +36,27 @@ apart so the road does not draw on top of itself: Baku's old town against
 the main straight (up to 19 m), Jeddah (16 m), Canada (8 m), Monaco and
 Miami (4 m). Suzuka's crossover is left alone.
 
-The carried-over start lines match real timing data to within about 35 m
-(checked against 2021 qualifying for Monza, Silverstone, Austria and
-Hungary). The carried-over sector lines came from F1 2022 game telemetry and
-do not always match the real FIA sector lines: Hungary's are about 290 and
-320 m off, Austria's first about 240 m, Monza's 150 and 210 m.
+## Timing and sector lines
 
-Istanbul and Madrid had no earlier sector data. Their timing line and both
-sector lines come from real qualifying position data: Istanbul 2021 via
-FastF1, Madrid 2026 via the OpenF1 API (2026 timing in FastF1 needs an F1
-account). For each lap, the car's position at the lap start and at each
-sector time marks the line; the median over 123 and 28 laps lies within
-5 m of every lap. Fitting the lap traces onto the track (2.5–3 m mean)
-places the timing line 183 m (Istanbul) and 212 m (Madrid) before the SVG's
-first point, hence `startOffset` 0.965 and 0.96.
+Every circuit but Sepang takes its timing line and both sector lines from
+real qualifying data: OpenF1 location and lap data for the latest
+qualifying held (2026 for most, 2025 for Bahrain, Jeddah and Imola) and
+FastF1 for Istanbul and Portimão (2021); 2026 timing in FastF1 needs an F1
+account. For each lap, the car's position at the lap start and at each
+sector time marks the line, and the median over 24–123 laps is taken (lap
+to lap within about 5 m; Austria's 2026 laps scatter about 35 m). The lap
+traces are fitted onto the game track at a scale fixed by lap length
+(4–9 m mean distance, the racing line included) to place the lines.
+
+Where the SVG's first point lies within about 50 m of the timing line,
+`startOffset` stays 0 and the sector fractions are measured from the timing
+line. Miami, Monaco, Losail, Istanbul and Madrid start 140–240 m away, so
+they take the measured `startOffset`.
+
+The previous sector lines came from F1 2022 game telemetry and were up to
+300 m off. Values from 2021 and 2026 agree to within about 25 m where both
+were checked (Monza, Silverstone, Austria, Hungary). Sepang has had no race
+since 2017 and keeps the game's lines.
 
 ## Verification and regeneration
 
