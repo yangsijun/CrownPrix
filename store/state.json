@@ -37,20 +37,21 @@
     "beta": {
       "platforms": {
         "ios": {
-          "status": "failed",
+          "status": "done",
           "input_hash": "8d7a048f91253ff0",
-          "at": "2026-12-18T07:22:20+00:00",
-          "result": "fail",
+          "at": "2026-12-18T07:25:06+00:00",
+          "result": "done",
           "version": "3.0.0",
           "build": "1",
-          "commit": "5e90915",
+          "commit": "2c882df",
           "branch": "main",
-          "dirty": true
+          "dirty": false,
+          "build_id": "3eb89d5d-dbca-41ac-aa10-bb8ea910de69"
         }
       },
-      "status": "failed",
-      "at": "2026-12-18T07:22:20+00:00"
+      "status": "done",
+      "at": "2026-12-18T07:25:06+00:00"
     }
   },
-  "updated": "2026-12-18T07:22:20+00:00"
+  "updated": "2026-12-18T07:25:06+00:00"
 }
