@@ -58,7 +58,7 @@ Race times and leaderboard data sync between Watch and iPhone via WatchConnectiv
 | :us: | Miami | USA |
 | :canada: | Montréal | Canada |
 | :monaco: | Monte Carlo | Monaco |
-| :es: | Barcelona | Spain |
+| :es: | Barcelona (Catalunya) | Spain |
 | :austria: | Spielberg | Austria |
 | :gb: | Northampton | UK |
 | :belgium: | Ardennes | Belgium |
@@ -67,10 +67,10 @@ Race times and leaderboard data sync between Watch and iPhone via WatchConnectiv
 | :it: | Brianza | Italy |
 | :es: | Madrid | Spain |
 | :azerbaijan: | Baku | Azerbaijan |
-| :singapore: | Singapore | Singapore |
+| :singapore: | Singapore (Marina Bay) | Singapore |
 | :us: | Austin | USA |
 | :mexico: | Mexico City | Mexico |
-| :brazil: | São Paulo | Brazil |
+| :brazil: | São Paulo (Interlagos) | Brazil |
 | :us: | Las Vegas | USA |
 | :qatar: | Lusail | Qatar |
 | :united_arab_emirates: | Abu Dhabi | UAE |

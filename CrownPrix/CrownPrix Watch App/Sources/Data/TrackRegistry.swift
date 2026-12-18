@@ -19,7 +19,7 @@ enum TrackRegistry {
                           svgFilename: "RaceCircuitGillesVilleneuve", racingDirectionReversed: false),
             TrackMetadata(id: "monaco", displayName: "Monte Carlo", country: "Monaco", flag: "🇲🇨",
                           svgFilename: "RaceCircuitMonaco", racingDirectionReversed: false),
-            TrackMetadata(id: "catalunya", displayName: "Barcelona", country: "Spain", flag: "🇪🇸",
+            TrackMetadata(id: "catalunya", displayName: "Barcelona (Catalunya)", country: "Spain", flag: "🇪🇸",
                           svgFilename: "RaceCircuitCatalunya", racingDirectionReversed: false),
             TrackMetadata(id: "redbull", displayName: "Spielberg", country: "Austria", flag: "🇦🇹",
                           svgFilename: "RaceCircuitRedBull", racingDirectionReversed: false),
@@ -37,13 +37,13 @@ enum TrackRegistry {
                           svgFilename: "RaceCircuitMadring", racingDirectionReversed: false),
             TrackMetadata(id: "baku", displayName: "Baku", country: "Azerbaijan", flag: "🇦🇿",
                           svgFilename: "RaceCircuitBaku", racingDirectionReversed: false),
-            TrackMetadata(id: "marinabay", displayName: "Singapore", country: "Singapore", flag: "🇸🇬",
+            TrackMetadata(id: "marinabay", displayName: "Singapore (Marina Bay)", country: "Singapore", flag: "🇸🇬",
                           svgFilename: "RaceCircuitMarinaBay", racingDirectionReversed: false),
             TrackMetadata(id: "americas", displayName: "Austin", country: "USA", flag: "🇺🇸",
                           svgFilename: "RaceCircuitAmericas", racingDirectionReversed: false),
             TrackMetadata(id: "hermanosrodriguez", displayName: "Mexico City", country: "Mexico", flag: "🇲🇽",
                           svgFilename: "RaceCircuitHermanosRodriguez", racingDirectionReversed: false),
-            TrackMetadata(id: "interlagos", displayName: "São Paulo", country: "Brazil", flag: "🇧🇷",
+            TrackMetadata(id: "interlagos", displayName: "São Paulo (Interlagos)", country: "Brazil", flag: "🇧🇷",
                           svgFilename: "RaceCircuitInterlagos", racingDirectionReversed: false),
             TrackMetadata(id: "lasvegas", displayName: "Las Vegas", country: "USA", flag: "🇺🇸",
                           svgFilename: "RaceCircuitLasVegas", racingDirectionReversed: false),
@@ -54,7 +54,7 @@ enum TrackRegistry {
         ]
         #if DEBUG
         tracks.append(contentsOf: [
-            TrackMetadata(id: "sepang", displayName: "Kuala Lumpur", country: "Malaysia", flag: "🇲🇾",
+            TrackMetadata(id: "sepang", displayName: "Kuala Lumpur (Sepang)", country: "Malaysia", flag: "🇲🇾",
                           svgFilename: "RaceCircuitSepang", racingDirectionReversed: false),
             TrackMetadata(id: "imola", displayName: "Bologna", country: "Italy", flag: "🇮🇹",
                           svgFilename: "RaceCircuitImola", racingDirectionReversed: false),

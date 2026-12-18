@@ -11,7 +11,7 @@ enum TrackRegistry {
             TrackMetadata(id: "miami", displayName: "Miami", country: "USA", flag: "🇺🇸"),
             TrackMetadata(id: "gillesvilleneuve", displayName: "Montréal", country: "Canada", flag: "🇨🇦"),
             TrackMetadata(id: "monaco", displayName: "Monte Carlo", country: "Monaco", flag: "🇲🇨"),
-            TrackMetadata(id: "catalunya", displayName: "Barcelona", country: "Spain", flag: "🇪🇸"),
+            TrackMetadata(id: "catalunya", displayName: "Barcelona (Catalunya)", country: "Spain", flag: "🇪🇸"),
             TrackMetadata(id: "redbull", displayName: "Spielberg", country: "Austria", flag: "🇦🇹"),
             TrackMetadata(id: "silverstone", displayName: "Northampton", country: "UK", flag: "🇬🇧"),
             TrackMetadata(id: "spa", displayName: "Ardennes", country: "Belgium", flag: "🇧🇪"),
@@ -20,17 +20,17 @@ enum TrackRegistry {
             TrackMetadata(id: "monza", displayName: "Brianza", country: "Italy", flag: "🇮🇹"),
             TrackMetadata(id: "madring", displayName: "Madrid", country: "Spain", flag: "🇪🇸"),
             TrackMetadata(id: "baku", displayName: "Baku", country: "Azerbaijan", flag: "🇦🇿"),
-            TrackMetadata(id: "marinabay", displayName: "Singapore", country: "Singapore", flag: "🇸🇬"),
+            TrackMetadata(id: "marinabay", displayName: "Singapore (Marina Bay)", country: "Singapore", flag: "🇸🇬"),
             TrackMetadata(id: "americas", displayName: "Austin", country: "USA", flag: "🇺🇸"),
             TrackMetadata(id: "hermanosrodriguez", displayName: "Mexico City", country: "Mexico", flag: "🇲🇽"),
-            TrackMetadata(id: "interlagos", displayName: "São Paulo", country: "Brazil", flag: "🇧🇷"),
+            TrackMetadata(id: "interlagos", displayName: "São Paulo (Interlagos)", country: "Brazil", flag: "🇧🇷"),
             TrackMetadata(id: "lasvegas", displayName: "Las Vegas", country: "USA", flag: "🇺🇸"),
             TrackMetadata(id: "losail", displayName: "Lusail", country: "Qatar", flag: "🇶🇦"),
             TrackMetadata(id: "abudhabi", displayName: "Abu Dhabi", country: "UAE", flag: "🇦🇪"),
         ]
         #if DEBUG
         tracks.append(contentsOf: [
-            TrackMetadata(id: "sepang", displayName: "Kuala Lumpur", country: "Malaysia", flag: "🇲🇾"),
+            TrackMetadata(id: "sepang", displayName: "Kuala Lumpur (Sepang)", country: "Malaysia", flag: "🇲🇾"),
             TrackMetadata(id: "imola", displayName: "Bologna", country: "Italy", flag: "🇮🇹"),
             TrackMetadata(id: "portimao", displayName: "Portimão", country: "Portugal", flag: "🇵🇹"),
         ])
