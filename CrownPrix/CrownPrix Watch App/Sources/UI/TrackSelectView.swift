@@ -85,7 +85,7 @@ struct TrackSelectView: View {
 
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 3) {
-                        Text(metadata.displayName)
+                        Text("\(metadata.flag) \(metadata.displayName)")
                             .font(.system(.body, weight: .semibold))
                             .lineLimit(1)
                         if metadata.isPro {
@@ -94,17 +94,13 @@ struct TrackSelectView: View {
                                 .foregroundStyle(.red)
                         }
                     }
-                    HStack(spacing: 4) {
-                        Text(metadata.flag)
+                    HStack(spacing: 8) {
                         if let best = bestTimes[metadata.id] {
                             Text(TimeFormatter.format(best))
                                 .foregroundStyle(.yellow)
                             if let rank = localRanks[metadata.id] {
                                 Text("P\(rank)")
-                                    .bold()
                                     .foregroundStyle(rankColor(for: rank))
-                                    .padding(.horizontal, 4)
-                                    .background(rankColor(for: rank).opacity(0.25), in: Capsule())
                             }
                         } else {
                             Text("—")
