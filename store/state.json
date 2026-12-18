@@ -1,0 +1,56 @@
+{
+  "stages": {
+    "bootstrap": {
+      "platforms": {
+        "ios": {
+          "status": "done",
+          "input_hash": "8d7a048f91253ff0",
+          "at": "2026-12-18T07:22:14+00:00"
+        }
+      },
+      "status": "done",
+      "at": "2026-12-18T07:22:14+00:00"
+    },
+    "metadata": {
+      "platforms": {
+        "ios": {
+          "status": "done",
+          "input_hash": "cfc33e015a664687",
+          "at": "2026-12-18T07:22:14+00:00"
+        }
+      },
+      "status": "done",
+      "at": "2026-12-18T07:22:14+00:00"
+    },
+    "shots": {
+      "platforms": {
+        "ios": {
+          "status": "done",
+          "input_hash": "e3b0c44298fc1c14",
+          "at": "2026-12-18T07:22:14+00:00",
+          "result": "skip"
+        }
+      },
+      "status": "done",
+      "at": "2026-12-18T07:22:14+00:00"
+    },
+    "beta": {
+      "platforms": {
+        "ios": {
+          "status": "failed",
+          "input_hash": "8d7a048f91253ff0",
+          "at": "2026-12-18T07:22:20+00:00",
+          "result": "fail",
+          "version": "3.0.0",
+          "build": "1",
+          "commit": "5e90915",
+          "branch": "main",
+          "dirty": true
+        }
+      },
+      "status": "failed",
+      "at": "2026-12-18T07:22:20+00:00"
+    }
+  },
+  "updated": "2026-12-18T07:22:20+00:00"
+}
