@@ -30,7 +30,6 @@ enum GameConfig {
 
     // MARK: - Collision & Lap
     static let segmentSearchWindow: Int = 40
-    static let lapCrossSegmentWindow: Int = 15
 
     // MARK: - Timing
     static let countdownDuration: TimeInterval = 3.0

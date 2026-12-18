@@ -10,61 +10,42 @@ final class LapDetector {
     }
 
     private(set) var state: State = .preStart
-    private let startSegmentIndex: Int
     private let totalSegments: Int
     private let sectorBoundaries: [Int]
-    private let window: Int
+    private let progress: TrackProgress
     var onLapComplete: (() -> Void)?
-    private var previousSegmentIndex: Int
 
     init(trackId: String, trackData: TrackData) {
         self.totalSegments = trackData.points.count
-        self.startSegmentIndex = trackData.startSegmentIndex
         self.sectorBoundaries = SectorConfig.boundaries(for: trackId, segmentCount: trackData.points.count)
-        self.window = GameConfig.lapCrossSegmentWindow
-        self.previousSegmentIndex = trackData.startSegmentIndex
+        self.progress = TrackProgress(totalSegments: trackData.points.count)
     }
 
     func startRace() {
+        progress.reset()
         state = .racing
     }
 
+    /// A lap needs a full forward distance; merely visiting each sector's
+    /// segments was satisfiable by reversing across the start line.
     func update(currentSegmentIndex: Int) {
-        defer { previousSegmentIndex = currentSegmentIndex }
-        let sector = sectorForSegment(currentSegmentIndex)
+        guard state != .preStart, state != .lapComplete else { return }
+        progress.update(currentSegmentIndex: currentSegmentIndex)
+        let distance = progress.distance
 
-        switch state {
-        case .preStart, .lapComplete:
-            break
-        case .racing:
-            if sector == 1 {
-                state = .passedSector1
-            }
-        case .passedSector1:
-            if sector == 2 {
-                state = .passedSector2
-            }
-        case .passedSector2:
-            if didCrossStart(previous: previousSegmentIndex, current: currentSegmentIndex) {
-                state = .lapComplete
-                onLapComplete?()
-            }
+        if distance >= totalSegments {
+            state = .lapComplete
+            onLapComplete?()
+        } else if distance >= sectorBoundaries[1] {
+            state = .passedSector2
+        } else if distance >= sectorBoundaries[0] {
+            state = .passedSector1
+        } else {
+            state = .racing
         }
     }
 
     func reset() {
         state = .preStart
-    }
-
-    private func sectorForSegment(_ index: Int) -> Int {
-        if index < sectorBoundaries[0] { return 0 }
-        if index < sectorBoundaries[1] { return 1 }
-        return 2
-    }
-
-    private func didCrossStart(previous: Int, current: Int) -> Bool {
-        let nearEnd = previous >= totalSegments - window
-        let nearStart = current <= window
-        return nearEnd && nearStart
     }
 }

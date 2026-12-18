@@ -85,7 +85,6 @@ final class QATests: XCTestCase {
         XCTAssertGreaterThan(GameConfig.wallBounceDistance, 0)
         XCTAssertGreaterThan(GameConfig.accelerationRate, 0)
         XCTAssertGreaterThan(GameConfig.countdownDuration, 0)
-        XCTAssertGreaterThan(GameConfig.lapCrossSegmentWindow, 0)
     }
 
     // MARK: - Collision Geometry (static methods only)
