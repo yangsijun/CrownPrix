@@ -4,9 +4,10 @@
 # dependencies = ["pillow", "numpy"]
 # ///
 """Cut the recordings in store/captures/clips/ into the Pro tab's looping clips
-and the App Store preview (store/previews/<locale>.mp4). Needs ffmpeg.
+the App Store preview (store/previews/<locale>.mp4) and the store's header and
+search results clips. Needs ffmpeg.
 
-  make_clips.py [app] [preview]
+  make_clips.py [app] [preview] [banner]
 """
 
 import subprocess
@@ -14,9 +15,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+import numpy as np
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
-from make_store_shots import GROUND, RED, ROOT, STORE, WHITE, fit
+from make_store_shots import BANNER_TEXT, BEZELS, GROUND, RED, ROOT, STORE, WHITE, fit, screen_hole
 
 CLIPS = STORE / "captures/clips"
 APP = ROOT / "CrownPrix/CrownPrix/Resources"
@@ -27,8 +29,8 @@ FADE = 0.3
 PRO_LAPS = [("catalunya", 11, 3.2), ("zandvoort", 7, 3.2), ("sepang", 10.5, 3.2), ("imola", 13, 3.2)]
 
 
-def ffmpeg(*args) -> None:
-    subprocess.run(["ffmpeg", "-v", "error", "-y", *map(str, args)], check=True)
+def ffmpeg(*args, stdin=None) -> None:
+    subprocess.run(["ffmpeg", "-v", "error", "-y", *map(str, args)], stdin=stdin, check=True)
 
 
 def crossfade(lengths: list[float]) -> str:
@@ -49,26 +51,121 @@ def pan(height: int, rest: int, travel: int) -> str:
     return f"fps=30,crop=1206:{height}:0:'{rest}+{travel}*({ease})'"
 
 
-def hero() -> None:
-    """Render twice as large as an iPhone needs (440 pt at 3x) and scale down, for smooth edges."""
+def render(track: str, start: float, length: float, size: tuple[int, int], across: float, look: list, *output) -> None:
+    """Pipe frames drawn by the game's own code (render_clip.swift) into ffmpeg."""
     watch = ROOT / "CrownPrix/CrownPrix Watch App"
     sources = [watch / "Sources" / f for f in (
-        "Config/GameConfig.swift", "Game/CameraController.swift", "Game/CarNode.swift", "Game/CollisionSystem.swift",
-        "Game/PhysicsEngine.swift", "Game/TrackRenderer.swift", "Models/CarColor.swift", "Models/CarStyle.swift",
-        "Models/TrackData.swift", "Models/TrackPoint.swift")]
-    w, h = 2640, 1524
+        "Config/GameConfig.swift", "Config/SectorConfig.swift", "Game/CameraController.swift", "Game/CarNode.swift",
+        "Game/CollisionSystem.swift", "Game/PhysicsEngine.swift", "Game/SectorDetector.swift", "Game/TrackProgress.swift",
+        "Game/TrackRenderer.swift", "HUD/MinimapView.swift", "HUD/TimerHUD.swift", "Models/CarColor.swift",
+        "Models/CarStyle.swift", "Models/SectorColor.swift", "Models/TrackData.swift", "Models/TrackPoint.swift")]
     with tempfile.TemporaryDirectory() as d:
-        tool = Path(d) / "render_hero"
-        subprocess.run(["swiftc", "-O", "-parse-as-library", "-default-isolation", "MainActor",
-                        *sources, ROOT / "scripts/render_hero.swift", "-o", tool], check=True)
-        frames = subprocess.Popen([tool, watch / "Resources/PreprocessedTracks/zandvoort.json", "zandvoort", "6.9", "9",
-                                   str(w), str(h)], stdout=subprocess.PIPE)
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgra", "-s", f"{w}x{h}", "-r", "60",
-                        "-i", "-", "-vf", "scale=1320:762:flags=area", *X264, "-crf", "20", str(APP / "pro-hero.mp4")],
-                       stdin=frames.stdout, check=True)
+        tool = Path(d) / "render_clip"
+        subprocess.run(["swiftc", "-O", "-suppress-warnings", "-parse-as-library", "-default-isolation", "MainActor",
+                        *sources, ROOT / "scripts/render_clip.swift", "-o", tool], check=True)
+        w, h = size
+        frames = subprocess.Popen([tool, watch / f"Resources/PreprocessedTracks/{track}.json", track,
+                                   *map(str, (start, length, w, h, across, *look))], stdout=subprocess.PIPE)
+        ffmpeg("-f", "rawvideo", "-pix_fmt", "bgra", "-s", f"{w}x{h}", "-r", 60, "-i", "-", *output, stdin=frames.stdout)
         frames.stdout.close()
         if frames.wait():
-            raise SystemExit("render_hero failed")
+            raise SystemExit("render_clip failed")
+
+
+def hero() -> None:
+    """Render twice as large as an iPhone needs (440 pt at 3x) and scale down, for smooth edges."""
+    render("zandvoort", 6.9, 9, (2640, 1524), 180, ["plain"],
+           "-vf", "scale=1320:762:flags=area", *X264, "-crf", 20, APP / "pro-hero.mp4")
+
+
+# App Store product page header and search results: canvas, width of the watch screen, its centre,
+# and where the words start and end. Words and car stay inside Apple's safe areas:
+# x 1097-2743, y 493-1154 for the header and x 836-3004, y 765-1795 for search results.
+BANNERS = {"header": ((3840, 1646), 720, 2350, (1115, 1835)),
+           "searchResult": ((3840, 2560), 900, 2490, (860, 1835))}
+BANNER_LAP = ("suzuka", 8.0, 15.0)
+LOOP_FADE = 0.5
+
+
+# The crown on the bezel image: centre line, radius, the ridged columns, and the angle between ridges.
+CROWN_Y, CROWN_R, CROWN_X, RIDGE = 331, 44, (532, 548), 12.5
+CROWN_STEPS = 48
+
+
+def crown_ridges(bezel: Image.Image, step: int) -> Image.Image:
+    """The crown turned by step/CROWN_STEPS of a ridge, at four times the bezel's size.
+
+    The reflection stays where it is; only the ridge lines move."""
+    box = (CROWN_X[0], CROWN_Y - CROWN_R + 1, CROWN_X[1], CROWN_Y + CROWN_R)
+    a = np.asarray(bezel.crop(box), dtype=np.float32)
+    rows = np.pad(a[..., :3], ((4, 4), (0, 0), (0, 0)), mode="edge")
+    smooth = np.median(np.stack([rows[i:i + len(a)] for i in range(9)]), axis=0)
+    smooth = np.dstack([smooth, a[..., 3:]]).astype(np.uint8)
+    img = Image.fromarray(smooth).resize((a.shape[1] * 4, a.shape[0] * 4), Image.BICUBIC)
+    out = np.asarray(img, dtype=np.float32).copy()
+    y = box[1] + (np.arange(len(out)) + 0.5) / 4 - CROWN_Y - 0.5
+    angle = np.degrees(np.arcsin(np.clip(y / CROWN_R, -1, 1)))
+    away = (angle / RIDGE + step / CROWN_STEPS + 0.5) % 1 - 0.5
+    line = np.exp(-(away * RIDGE / 1.9) ** 2)[:, None]
+    x = (np.arange(out.shape[1]) + 0.5) / 4
+    line = line * np.clip(np.minimum(x - 1, CROWN_X[1] - CROWN_X[0] - 1 - x), 0, 1)[None, :]
+    out[..., :3] += (np.array([98, 93, 87]) - out[..., :3]) * 0.75 * line[..., None]
+    return Image.fromarray(out.astype(np.uint8))
+
+
+def watch_plate(name: str, locale: str, tmp: Path) -> list:
+    """The bezel, the words, and a dark veil over the track outside the screen.
+
+    Returns what render_clip.swift needs to place the crown and the watch screen."""
+    size, screen, centre, (left, right) = BANNERS[name]
+    bezel = Image.open(STORE / "bezels" / BEZELS["watch"]).convert("RGBA")
+    (x0, y0, x1, y1), mask = screen_hole(bezel)
+    k = screen / (x1 - x0)
+    big = (round(bezel.width * k), round(bezel.height * k))
+    at = (round(centre - (x0 + x1) / 2 * k), round(size[1] / 2 - (y0 + y1) / 2 * k))
+    device, hole = bezel.resize(big, Image.LANCZOS), mask.resize(big, Image.LANCZOS)
+
+    body = Image.new("L", size)
+    body.paste(device.getchannel("A"), at)
+    shadow = body.filter(ImageFilter.GaussianBlur(screen * 0.06)).point(lambda v: v * 0.6)
+    # Darker behind the words, clearing towards the watch.
+    fade = np.interp(np.arange(size[0]), [left, right, centre], [225, 205, 90])
+    veil = Image.fromarray(np.tile(fade.astype(np.uint8), (size[1], 1)))
+    veil = ImageChops.lighter(veil, shadow)
+    veil.paste(0, at, hole)
+    img = Image.new("RGBA", size, (*GROUND, 0))
+    img.putalpha(veil)
+    layer = Image.new("RGBA", size)
+    layer.paste(device, at)
+    img.alpha_composite(layer)
+    title, line = BANNER_TEXT[locale]
+    big_font = fit([title], "ExtraBold", 400, right - left)
+    small = fit([row for _, text in BANNER_TEXT.values() for row in text.split("\n")], "SemiBold",
+                big_font.size * 0.62, right - left)
+    draw, middle = ImageDraw.Draw(img), size[1] / 2 - big_font.size * 0.2
+    draw.text((left, middle), title, font=big_font, fill=WHITE, anchor="ls")
+    draw.multiline_text((left + big_font.size * 0.03, middle + big_font.size * 0.4), line, font=small, fill=RED,
+                        spacing=small.size * 0.28)
+    img.save(tmp / "plate.png")
+
+    for step in range(CROWN_STEPS):
+        ridges = crown_ridges(bezel, step)
+        ridges.resize((round(ridges.width / 4 * k), round(ridges.height / 4 * k)), Image.LANCZOS).save(tmp / f"crown-{step}.png")
+    return [at[0] + sum(CROWN_X) / 2 * k, at[1] + (CROWN_Y + 0.5) * k, CROWN_STEPS, centre]
+
+
+def banner(name: str, locale: str, tmp: Path) -> None:
+    size, screen, *_ = BANNERS[name]
+    track, start, length = BANNER_LAP
+    crown = watch_plate(name, locale, tmp)
+    out = STORE / "previews" / f"{name}-{locale}.mp4"
+    # The end fades into the start, so the loop has no hard cut.
+    graph = (f"[0]split[a][b];[a]trim=0:{LOOP_FADE},setpts=PTS-STARTPTS[head];"
+             f"[b]trim=start={LOOP_FADE},setpts=PTS-STARTPTS[body];"
+             f"[body][head]xfade=duration={LOOP_FADE}:offset={length - 2 * LOOP_FADE},format=yuv420p[out]")
+    render(track, start, length, size, 180 * size[0] / screen, ["hud", tmp, *crown],
+           "-filter_complex", graph, "-map", "[out]", *X264, "-crf", 18, "-r", 60, out)
+    print(out.relative_to(ROOT))
 
 
 def app_clips() -> None:
@@ -137,10 +234,15 @@ def preview(locale: str, tmp: Path) -> None:
 
 
 if __name__ == "__main__":
-    wanted = sys.argv[1:] or ["app", "preview"]
+    wanted = sys.argv[1:] or ["app", "preview", "banner"]
     if "app" in wanted:
         app_clips()
     if "preview" in wanted:
         with tempfile.TemporaryDirectory() as d:
             for loc in ("en-US", "ko"):
                 preview(loc, Path(d))
+    if "banner" in wanted:
+        with tempfile.TemporaryDirectory() as d:
+            for banner_name in BANNERS:
+                for loc in BANNER_TEXT:
+                    banner(banner_name, loc, Path(d))

@@ -30,6 +30,9 @@ Rankings in the screenshots come from `store/captures/dataset.json`, not Game Ce
 The Pro tab's looping clips and the App Store preview come from simulator recordings in `store/captures/clips/`.
 
 1. With the same capture build on the 46mm watch, record `CP_SCREEN=drive:<track>` (the car drives itself; `suzuka`, `catalunya`, `zandvoort`, `sepang`, `imola`, 22 seconds) and `garage-demo` with `simctl io <id> recordVideo --codec=h264`. Save an iPhone screenshot of `analysis-clip:spa` as `analysis.png`.
-2. `uv run scripts/make_clips.py` renders the header clip from the game code (`scripts/render_hero.swift`, sharper than a watch recording) and writes the app's clips to `CrownPrix/CrownPrix/Resources/` and the previews to `store/previews/`.
+2. `uv run scripts/make_clips.py` renders the Pro tab header from the game code (`scripts/render_clip.swift`, sharper than a watch recording) and writes the app's clips to `CrownPrix/CrownPrix/Resources/` and the previews to `store/previews/`.
+3. `uv run scripts/make_clips.py banner` renders the App Store header and search results videos (`header-<locale>.mp4`, `searchResult-<locale>.mp4`). They are in the Asset Library and placed on every locale by hand with `asc localizations placements create --video-id`; Korean uses `ko`, the rest `en-US`. `store/state.json` has no `creative_assets` entry for them, so `ship.py push` leaves the videos in place.
+
+The videos animate Apple's watch image and let the track run past its screen, which Apple's marketing guidelines advise against. We accepted the review risk; if they are rejected, go back to the images in `store/shots/`.
 
 `CP_SCREEN=pro-locked` shows the Pro tab before purchase.
