@@ -24,4 +24,13 @@ final class CameraController {
 
         cameraNode.zRotation = carHeading - .pi / 2
     }
+
+    /// The close-up of the waiting car: 1 is closest, 0 is the racing view.
+    func showGrid(carPosition: CGPoint, carHeading: CGFloat, closeness: CGFloat) {
+        func blend(_ racing: CGFloat, _ close: CGFloat) -> CGFloat { racing + (close - racing) * closeness }
+        cameraNode.setScale(blend(GameConfig.cameraScale, GameConfig.gridCameraScale))
+        let offset = blend(GameConfig.cameraLookAheadOffset, GameConfig.gridCarDrop * GameConfig.gridCameraScale)
+        cameraNode.position = CGPoint(x: carPosition.x + cos(carHeading) * offset, y: carPosition.y + sin(carHeading) * offset)
+        cameraNode.zRotation = carHeading - .pi / 2
+    }
 }

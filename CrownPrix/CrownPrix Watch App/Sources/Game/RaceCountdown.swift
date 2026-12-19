@@ -9,6 +9,13 @@ final class RaceCountdown {
     private(set) var isCountingDown: Bool = true
     var onCountdownComplete: (() -> Void)?
 
+    /// How close the grid camera is: 1 at first, easing to 0 before the start.
+    var gridCloseness: CGFloat {
+        let range = GameConfig.gridPullBack
+        let t = min(max((elapsed - range.lowerBound) / (range.upperBound - range.lowerBound), 0), 1)
+        return CGFloat(1 - t * t * (3 - 2 * t))
+    }
+
     private let totalLights = 5
     private let lightInterval: TimeInterval = 1.0
     private let lightsOutDelay: TimeInterval = 0.4

@@ -56,16 +56,17 @@ enum ScreenshotMode {
 
 /// ContentView's tabs, opened on the requested screen.
 struct ScreenshotRoot: View {
-    private enum Route: Hashable { case board(String), analysis(String) }
+    private enum Route: Hashable { case board(String), analysis(String), laps(String) }
 
     @State private var tab: String
     @State private var path: [Route]
 
     init() {
-        // "championship", "garage", "pro", "rankings", "board:<track>" or "analysis:<track>"
+        // "championship", "garage", "pro", "rankings", "board:<track>", "laps:<track>" or "analysis:<track>"
         let parts = (ProcessInfo.processInfo.environment["CP_SCREEN"] ?? "rankings").split(separator: ":").map(String.init)
         switch parts[0] {
         case "board": _tab = State(initialValue: "rankings"); _path = State(initialValue: [.board(parts[1])])
+        case "laps": _tab = State(initialValue: "rankings"); _path = State(initialValue: [.laps(parts[1])])
         case "analysis", "analysis-clip": _tab = State(initialValue: "rankings"); _path = State(initialValue: [.analysis(parts[1])])
         case "garage-free", "garage-number": _tab = State(initialValue: "garage"); _path = State(initialValue: [])
         case "pro-locked": _tab = State(initialValue: "pro"); _path = State(initialValue: [])
@@ -103,6 +104,8 @@ struct ScreenshotRoot: View {
             if let meta = TrackRegistry.track(byId: id) {
                 LeaderboardView(leaderboardId: meta.leaderboardId, trackName: meta.displayName, trackId: id)
             }
+        case .laps(let id):
+            LapHistoryView(trackId: id, trackName: TrackRegistry.track(byId: id)?.displayName ?? id)
         case .analysis(let id):
             if let meta = TrackRegistry.track(byId: id), let lap = LapStore.shared.fastestLap(for: id) {
                 LapAnalysisView(lap: lap, trackName: meta.displayName)

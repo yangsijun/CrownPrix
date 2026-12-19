@@ -1,7 +1,7 @@
 import SwiftUI
 import SpriteKit
 
-enum HelmetColor: String, CaseIterable, Identifiable {
+nonisolated enum HelmetColor: String, Codable, CaseIterable, Identifiable {
     case standard, yellow, white, red, blue, green, orange, pink
 
     var id: String { rawValue }
@@ -22,7 +22,7 @@ enum HelmetColor: String, CaseIterable, Identifiable {
     var skColor: SKColor { SKColor(swiftUIColor) }
 }
 
-enum Livery: String, CaseIterable, Identifiable {
+nonisolated enum Livery: String, Codable, CaseIterable, Identifiable {
     case plain, stripe, wings
 
     var id: String { rawValue }
@@ -39,7 +39,7 @@ enum Livery: String, CaseIterable, Identifiable {
 /// How the player's car looks. The body colour is free; helmet, livery and
 /// number are Pro, and stay standard without it whatever was saved before.
 /// Both apps compile this file; the last pick on either device wins.
-struct CarStyle: Equatable {
+nonisolated struct CarStyle: Codable, Equatable {
     var body: CarColor
     var helmet: HelmetColor
     var livery: Livery

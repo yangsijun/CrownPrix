@@ -19,4 +19,6 @@ nonisolated struct LapTrace: Codable, Identifiable, Equatable {
     let times: [Float]
     let xs: [Float]
     let ys: [Float]
+    /// The car as it looked on this lap; nil for laps from before it was kept.
+    var car: CarStyle?
 }

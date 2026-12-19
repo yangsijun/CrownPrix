@@ -47,7 +47,10 @@ struct LapHistoryView: View {
     }
 
     private func row(_ lap: LapTrace, fastest: LapTrace?) -> some View {
-        HStack {
+        HStack(spacing: 12) {
+            if let car = lap.car {
+                LapCarView(style: car, height: 44)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text(TimeFormatter.format(lap.lapTime))
                     .font(.system(.body, design: .monospaced, weight: .semibold))
@@ -94,6 +97,20 @@ struct LapHistoryView: View {
                 }
             }
         }
+    }
+}
+
+/// The car of one lap, on the garage's grey so the dark wheels show.
+struct LapCarView: View {
+    let style: CarStyle
+    let height: CGFloat
+
+    var body: some View {
+        CarPreviewView(style: style)
+            .frame(width: height * 0.45, height: height)
+            .padding(height * 0.1)
+            .background(RoundedRectangle(cornerRadius: height * 0.18).fill(Color(white: 0.35)))
+            .accessibilityHidden(true)
     }
 }
 

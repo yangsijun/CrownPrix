@@ -29,6 +29,12 @@ enum GameConfig {
 
     // MARK: - Camera
     static let cameraScale: CGFloat = 0.45
+    /// On the grid the camera starts this close to the car, then pulls back to
+    /// `cameraScale` between these countdown times, before the fifth light.
+    static let gridCameraScale: CGFloat = 0.12
+    static let gridPullBack: ClosedRange<TimeInterval> = 3.0...4.6
+    /// Screen points the car sits below the centre in the close-up, clear of the lights.
+    static let gridCarDrop: CGFloat = 28
     static let cameraSmoothSpeed: CGFloat = 8.0
     static let cameraLookAheadOffset: CGFloat = 36.0
 

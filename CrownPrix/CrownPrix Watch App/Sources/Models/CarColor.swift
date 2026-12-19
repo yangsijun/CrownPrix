@@ -1,7 +1,7 @@
 import SwiftUI
 import SpriteKit
 
-enum CarColor: String, CaseIterable, Identifiable {
+nonisolated enum CarColor: String, Codable, CaseIterable, Identifiable {
     // National racing colors, then F1 team colors, then others
     case red, silver, teal, blue, white, navy, orange, pink
 

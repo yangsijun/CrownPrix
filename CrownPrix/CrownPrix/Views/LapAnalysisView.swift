@@ -13,7 +13,10 @@ struct LapAnalysisView: View {
         let comparison = reference.flatMap { LapComparison(lap: lap, reference: $0) }
         List {
             Section {
-                HStack {
+                HStack(spacing: 14) {
+                    if let car = lap.car {
+                        LapCarView(style: car, height: 80)
+                    }
                     Text(TimeFormatter.format(lap.lapTime))
                         .font(.system(.title2, design: .monospaced, weight: .bold))
                     Spacer()

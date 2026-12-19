@@ -40,7 +40,7 @@ final class LapRecorder {
         }
     }
 
-    func finish(trackId: String, lapTime: TimeInterval, sectorTimes: [TimeInterval?], date: Date = Date()) -> LapTrace? {
+    func finish(trackId: String, lapTime: TimeInterval, sectorTimes: [TimeInterval?], car: CarStyle? = nil, date: Date = Date()) -> LapTrace? {
         guard isRecording, !times.isEmpty else { return nil }
         isRecording = false
         // The lap ends on the frame that reaches the last point; pad in case
@@ -58,7 +58,8 @@ final class LapRecorder {
             sectorTimes: sectorTimes,
             times: times,
             xs: xs,
-            ys: ys
+            ys: ys,
+            car: car
         )
     }
 }

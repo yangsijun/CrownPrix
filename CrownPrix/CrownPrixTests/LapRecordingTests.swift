@@ -42,6 +42,28 @@ final class LapRecordingTests: XCTestCase {
         XCTAssertEqual(decoded, trace)
     }
 
+    func testLapKeepsTheCarItWasDrivenWith() throws {
+        let car = CarStyle(body: .navy, helmet: .pink, livery: .wings, accent: .orange, number: 7)
+        let recorder = LapRecorder(pointCount: 2)
+        recorder.start()
+        recorder.update(segmentIndex: 1, time: 1, position: .zero)
+        let trace = try XCTUnwrap(recorder.finish(trackId: "spa", lapTime: 2, sectorTimes: [], car: car))
+        XCTAssertEqual(try JSONDecoder().decode(LapTrace.self, from: JSONEncoder().encode(trace)).car, car)
+    }
+
+    func testLapsSavedWithoutACarStillLoad() throws {
+        let old = #"{"version":1,"id":"6C0F18CF-8B9E-4856-AC9C-AB09D470E6AA","trackId":"spa","date":0,"lapTime":63.4,"sectorTimes":[17.1,null,17.3],"times":[1],"xs":[0],"ys":[0]}"#
+        XCTAssertNil(try JSONDecoder().decode(LapTrace.self, from: Data(old.utf8)).car)
+    }
+
+    func testGridCameraIsBackBeforeTheFifthLight() {
+        let countdown = RaceCountdown()
+        XCTAssertEqual(countdown.gridCloseness, 1)
+        countdown.update(deltaTime: 4.9)
+        XCTAssertEqual(countdown.gridCloseness, 0)
+        XCTAssertTrue(countdown.isCountingDown)
+    }
+
     func testOnlyBodyColourIsFree() {
         let defaults = UserDefaults.standard
         let savedPro = defaults.object(forKey: "pro.active")

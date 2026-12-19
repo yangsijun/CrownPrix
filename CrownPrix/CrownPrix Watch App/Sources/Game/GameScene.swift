@@ -68,7 +68,9 @@ final class GameScene: SKScene, ObservableObject {
         #endif
         trackRenderer = renderer
 
-        let car = CarNode.create()
+        // Kept for the lap record: the garage can change mid-race from the iPhone.
+        let carStyle = CarStyle.active
+        let car = CarNode.create(style: carStyle)
         let startPt = trackData.points[0]
         car.position = CGPoint(x: startPt.x, y: startPt.y)
         car.zRotation = trackData.startHeading
@@ -78,12 +80,7 @@ final class GameScene: SKScene, ObservableObject {
         let cam = CameraController()
         addChild(cam.cameraNode)
         camera = cam.cameraNode
-        let headingOffset = GameConfig.cameraLookAheadOffset
-        cam.cameraNode.position = CGPoint(
-            x: car.position.x + cos(trackData.startHeading) * headingOffset,
-            y: car.position.y + sin(trackData.startHeading) * headingOffset
-        )
-        cam.cameraNode.zRotation = trackData.startHeading - .pi / 2
+        cam.showGrid(carPosition: car.position, carHeading: trackData.startHeading, closeness: 1)
         cameraController = cam
 
         physicsEngine = PhysicsEngine(
@@ -126,7 +123,7 @@ final class GameScene: SKScene, ObservableObject {
                 sectorColors: sectorColors,
                 previousBestLapTime: previousBest
             )
-            if let trace = self.lapRecorder?.finish(trackId: currentTrackId, lapTime: lapTime, sectorTimes: sectorTimes) {
+            if let trace = self.lapRecorder?.finish(trackId: currentTrackId, lapTime: lapTime, sectorTimes: sectorTimes, car: carStyle) {
                 // File work stays off the frame that shows the finish.
                 Task.detached(priority: .utility) { LapTraceStore.record(trace) }
             }
@@ -336,6 +333,14 @@ final class GameScene: SKScene, ObservableObject {
 
     private func afterPhysics() {
         guard let physics = physicsEngine else { return }
+        if let countdown = raceCountdown, countdown.isCountingDown {
+            cameraController?.showGrid(
+                carPosition: physics.carPosition,
+                carHeading: physics.carHeading,
+                closeness: countdown.gridCloseness
+            )
+            return
+        }
         cameraController?.update(
             carPosition: physics.carPosition,
             carHeading: physics.carHeading,
