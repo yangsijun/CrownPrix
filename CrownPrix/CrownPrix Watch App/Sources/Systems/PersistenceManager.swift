@@ -16,7 +16,7 @@ enum PersistenceManager {
         UserDefaults.standard.set(time, forKey: key)
     }
 
-    static func getBestTime(trackId: String) -> TimeInterval? {
+    nonisolated static func getBestTime(trackId: String) -> TimeInterval? {
         let key = "bestTime.\(trackId)"
         return UserDefaults.standard.object(forKey: key) as? TimeInterval
     }
@@ -94,6 +94,7 @@ enum PersistenceManager {
     static func clearBestTime(trackId: String) {
         UserDefaults.standard.removeObject(forKey: "bestTime.\(trackId)")
         UserDefaults.standard.removeObject(forKey: "uploadedMs.\(trackId)")
+        LapTraceStore.removeFastest(trackId: trackId)
         print("[Persist] cleared lap record for \(trackId) (deleted server-side)")
     }
 
@@ -135,6 +136,7 @@ enum PersistenceManager {
 
     static func clearAllRecords() {
         UserDefaults.standard.removeObject(forKey: rankCacheKey)
+        LapTraceStore.removeAllFastest()
         for track in TrackRegistry.allTracks {
             UserDefaults.standard.removeObject(forKey: "bestTime.\(track.id)")
             UserDefaults.standard.removeObject(forKey: "uploadedMs.\(track.id)")

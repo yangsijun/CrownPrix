@@ -17,9 +17,23 @@ nonisolated enum LapTraceStore {
         flushOutbox()
     }
 
+    /// nil when the trace beats the player's record: that record was deleted on
+    /// the server or belongs to an older layout, so the trace is void too.
     static func fastestTrace(trackId: String) -> LapTrace? {
-        guard let data = try? Data(contentsOf: bestURL(trackId)) else { return nil }
-        return try? JSONDecoder().decode(LapTrace.self, from: data)
+        guard let best = PersistenceManager.getBestTime(trackId: trackId),
+              let data = try? Data(contentsOf: bestURL(trackId)),
+              let trace = try? JSONDecoder().decode(LapTrace.self, from: data),
+              // Game Center's copy of a record drops the part below 1 ms.
+              trace.lapTime > best - 0.001 else { return nil }
+        return trace
+    }
+
+    static func removeFastest(trackId: String) {
+        try? FileManager.default.removeItem(at: bestURL(trackId))
+    }
+
+    static func removeAllFastest() {
+        try? FileManager.default.removeItem(at: directory("FastestLaps"))
     }
 
     /// Starts a transfer for every outbox file that is not already on its way.
@@ -45,7 +59,7 @@ nonisolated enum LapTraceStore {
         try? FileManager.default.removeItem(at: outbox.appendingPathComponent(name))
     }
 
-    private static func saveIfFastest(_ trace: LapTrace) {
+    static func saveIfFastest(_ trace: LapTrace) {
         if let best = fastestTrace(trackId: trace.trackId), best.lapTime <= trace.lapTime { return }
         do {
             try JSONEncoder().encode(trace).write(to: bestURL(trace.trackId), options: .atomic)
