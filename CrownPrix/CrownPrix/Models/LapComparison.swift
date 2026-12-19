@@ -33,6 +33,14 @@ struct LapComparison {
         }
     }
 
+    /// Track points where sectors 2 and 3 begin, found from the lap's own sector
+    /// times. Empty when a sector time is missing.
+    var sectorStarts: [Int] {
+        guard lap.sectorTimes.count == 3, let s1 = lap.sectorTimes[0], let s2 = lap.sectorTimes[1] else { return [] }
+        // `times` is Float, so compare at Float precision.
+        return [s1, s1 + s2].compactMap { end in lap.times.firstIndex { $0 >= Float(end) - 0.0005 } }
+    }
+
     /// Per sector: lap minus reference, nil when either sector is missing.
     var sectorGaps: [Double?] {
         (0..<3).map { i in

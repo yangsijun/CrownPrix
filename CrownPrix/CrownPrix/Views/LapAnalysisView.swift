@@ -42,6 +42,7 @@ struct LapAnalysisView: View {
                         legend(.green, "Faster")
                         legend(.red, "Slower")
                         legend(.white, "Start")
+                        legend(.yellow, "Sector")
                     }
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -98,7 +99,7 @@ struct GapMapView: View {
             let xs = comparison.lap.xs.map(CGFloat.init)
             let ys = comparison.lap.ys.map(CGFloat.init)
             guard let minX = xs.min(), let maxX = xs.max(), let minY = ys.min(), let maxY = ys.max() else { return }
-            let inset: CGFloat = 8
+            let inset: CGFloat = 28 // room for the sector labels
             let scale = min((size.width - inset * 2) / max(maxX - minX, 1),
                             (size.height - inset * 2) / max(maxY - minY, 1))
             let offsetX = (size.width - (maxX - minX) * scale) / 2
@@ -124,6 +125,27 @@ struct GapMapView: View {
                     ? Color.gray.opacity(0.6)
                     : (change < 0 ? Color.green : Color.red).opacity(0.35 + 0.65 * strength)
                 context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+            }
+
+            let center = CGPoint(x: size.width / 2, y: size.height / 2)
+            for (index, i) in comparison.sectorStarts.enumerated() {
+                // Across the track: perpendicular to its direction here.
+                let p = point(i), before = point(max(i - 3, 0)), after = point(min(i + 3, n - 1))
+                let dx = after.x - before.x, dy = after.y - before.y
+                let length = max(hypot(dx, dy), 0.001)
+                var normal = CGVector(dx: -dy / length, dy: dx / length)
+                // The label goes on the side facing away from the map's centre.
+                if normal.dx * (p.x - center.x) + normal.dy * (p.y - center.y) < 0 {
+                    normal = CGVector(dx: -normal.dx, dy: -normal.dy)
+                }
+                var line = Path()
+                line.move(to: CGPoint(x: p.x - normal.dx * 9, y: p.y - normal.dy * 9))
+                line.addLine(to: CGPoint(x: p.x + normal.dx * 9, y: p.y + normal.dy * 9))
+                context.stroke(line, with: .color(.yellow), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                context.draw(
+                    Text("S\(index + 2)").font(.system(size: 11, weight: .bold, design: .monospaced)).foregroundStyle(.yellow),
+                    at: CGPoint(x: p.x + normal.dx * 20, y: p.y + normal.dy * 20)
+                )
             }
 
             let start = point(0)
