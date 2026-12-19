@@ -18,6 +18,7 @@ struct ResultView: View {
         self.onBackToTracks = onBackToTracks
         self.onShowLeaderboard = onShowLeaderboard
         _globalBestTime = State(initialValue: previewGlobalBest)
+        _isGlobalFastest = State(initialValue: previewGlobalBest.map { data.lapTime <= $0 } ?? false)
     }
 
     var body: some View {
@@ -65,14 +66,9 @@ struct ResultView: View {
     @ViewBuilder
     private var titleSection: some View {
         let isPersonalBest = previousBest == nil || data.lapTime <= previousBest!
-        // Compare at millisecond precision: GC stores truncated ms, and the P1
-        // entry is often our own just-submitted score — full-precision compare
-        // would call this lap "slower" than itself by its sub-ms remainder.
-        let isFastestLap = isGlobalFastest
-            || globalBestTime.map { Int(data.lapTime * 1000) <= Int(($0 * 1000).rounded()) } ?? false
-        
+
         Group {
-            if isFastestLap {
+            if isGlobalFastest {
                 Text("FASTEST LAP!!")
                     .foregroundStyle(Color(red: 0.7, green: 0.3, blue: 1.0))
             } else if isPersonalBest {
@@ -157,13 +153,10 @@ struct ResultView: View {
             guard let lb = try? await GameCenterManager.shared.loadLeaderboard(
                 leaderboardId: track.leaderboardId, topCount: 1
             ) else { continue }
-            if let first = lb.topEntries.first {
-                globalBestTime = first.lapTime
-                if first.isLocalPlayer { isGlobalFastest = true }
-            } else {
-                // Board is genuinely empty — nobody is faster than this lap.
-                isGlobalFastest = true
-            }
+            let p1 = lb.topEntries.first
+            globalBestTime = p1?.lapTime
+            isGlobalFastest = data.isFastestLap(p1: p1)
+            print("[Result] \(data.trackId) lap=\(data.lapTime) p1=\(p1.map { "\($0.lapTime) own=\($0.isLocalPlayer)" } ?? "empty") previousBest=\(data.previousBestLapTime.map { "\($0)" } ?? "nil") fastest=\(isGlobalFastest)")
             return
         }
     }
