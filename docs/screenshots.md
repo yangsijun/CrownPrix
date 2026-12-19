@@ -24,3 +24,12 @@ Rankings in the screenshots come from `store/captures/dataset.json`, not Game Ce
 4. Put Apple's bezels (developer.apple.com/design/resources, not in this repo) in `store/bezels/`: `watch-46mm.png` (Series 11 46mm, Titanium Natural, Stone Gray band), `iphone-18-pro.png` (Silver), `iphone-duo-inner.png` (Star White, inner, open, portrait).
 5. `uv run scripts/make_store_shots.py` composes `store/shots/`. The Apple Watch set (`store/shots/watch/`) is the plain captures.
 6. `ship.py shots` validates, `ship.py push --confirm` uploads.
+
+## Clips
+
+The Pro tab's looping clips and the App Store preview come from simulator recordings in `store/captures/clips/`.
+
+1. With the same capture build on the 46mm watch, record `CP_SCREEN=drive:<track>` (the car drives itself; `suzuka`, `catalunya`, `zandvoort`, `sepang`, `imola`, 22 seconds) and `garage-demo` with `simctl io <id> recordVideo --codec=h264`. Save an iPhone screenshot of `analysis-clip:spa` as `analysis.png`.
+2. `uv run scripts/make_clips.py` writes the app's clips to `CrownPrix/CrownPrix/Resources/` and the previews to `store/previews/`.
+
+`CP_SCREEN=pro-locked` shows the Pro tab before purchase.

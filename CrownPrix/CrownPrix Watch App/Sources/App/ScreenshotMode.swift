@@ -63,7 +63,13 @@ enum ScreenshotMode {
 
     static var pose: Pose? { data.races[screenName] }
 
+    /// "drive:<track>" drives the track by itself, for the Pro tab's clips.
+    static var driveTrackId: String? {
+        screenName.hasPrefix("drive:") ? String(screenName.dropFirst("drive:".count)) : nil
+    }
+
     static var initialScreen: AppScreen {
+        if let driveTrackId { return .race(trackId: driveTrackId) }
         if let pose { return .race(trackId: pose.trackId) }
         switch screenName {
         case "result":

@@ -66,7 +66,8 @@ struct ScreenshotRoot: View {
         let parts = (ProcessInfo.processInfo.environment["CP_SCREEN"] ?? "rankings").split(separator: ":").map(String.init)
         switch parts[0] {
         case "board": _tab = State(initialValue: "rankings"); _path = State(initialValue: [.board(parts[1])])
-        case "analysis": _tab = State(initialValue: "rankings"); _path = State(initialValue: [.analysis(parts[1])])
+        case "analysis", "analysis-clip": _tab = State(initialValue: "rankings"); _path = State(initialValue: [.analysis(parts[1])])
+        case "pro-locked": _tab = State(initialValue: "pro"); _path = State(initialValue: [])
         default: _tab = State(initialValue: parts[0]); _path = State(initialValue: [])
         }
     }
@@ -100,6 +101,7 @@ struct ScreenshotRoot: View {
         case .analysis(let id):
             if let meta = TrackRegistry.track(byId: id), let lap = LapStore.shared.fastestLap(for: id) {
                 LapAnalysisView(lap: lap, trackName: meta.displayName)
+                    .toolbar(ProcessInfo.processInfo.environment["CP_SCREEN"]?.hasPrefix("analysis-clip") == true ? .hidden : .automatic, for: .tabBar)
             }
         }
     }

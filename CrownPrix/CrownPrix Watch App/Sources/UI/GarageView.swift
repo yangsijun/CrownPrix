@@ -52,6 +52,26 @@ struct GarageView: View {
             .disabled(!pro.isPro)
         }
         .navigationTitle("Garage")
+        #if SCREENSHOTS
+        .task {
+            // Clip for the iPhone's Pro tab: tries on one look after another.
+            guard ScreenshotMode.screenName == "garage-demo" else { return }
+            let looks: [CarStyle] = [
+                CarStyle(body: .red, helmet: .yellow, livery: .stripe, accent: .white, number: 71),
+                CarStyle(body: .teal, helmet: .white, livery: .wings, accent: .white, number: 14),
+                CarStyle(body: .blue, helmet: .orange, livery: .stripe, accent: .orange, number: 8),
+                CarStyle(body: .white, helmet: .red, livery: .wings, accent: .red, number: 27),
+                CarStyle(body: .orange, helmet: .blue, livery: .stripe, accent: .blue, number: 4),
+                CarStyle(body: .pink, helmet: .standard, livery: .wings, accent: .blue, number: 99),
+            ]
+            while !Task.isCancelled {
+                for look in looks {
+                    style = look
+                    try? await Task.sleep(for: .seconds(1.2))
+                }
+            }
+        }
+        #endif
         .onChange(of: style) { _, newValue in
             guard pro.isPro else { return }
             CarStyle.saved = newValue

@@ -11,7 +11,7 @@ struct CrownPrix_Watch_AppApp: App {
     var body: some Scene {
         WindowGroup {
             #if SCREENSHOTS
-            if ScreenshotMode.screenName == "garage" {
+            if ScreenshotMode.screenName.hasPrefix("garage") {
                 NavigationStack { GarageView() }
             } else {
                 ContentView()

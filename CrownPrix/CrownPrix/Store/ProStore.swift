@@ -17,7 +17,7 @@ final class ProStore: ObservableObject {
 
     private init() {
         #if SCREENSHOTS
-        isPro = true
+        isPro = ProcessInfo.processInfo.environment["CP_SCREEN"] != "pro-locked"
         #else
         isPro = UserDefaults.standard.bool(forKey: Self.cacheKey)
         #endif

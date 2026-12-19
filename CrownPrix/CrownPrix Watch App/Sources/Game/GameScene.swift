@@ -207,6 +207,7 @@ final class GameScene: SKScene, ObservableObject {
             hold(pose)
             return
         }
+        if ScreenshotMode.driveTrackId != nil { autoSteer() }
         #endif
 
         let dt = lastUpdateTime > 0 ? currentTime - lastUpdateTime : 1.0 / Double(GameConfig.targetFrameRate)
@@ -281,6 +282,23 @@ final class GameScene: SKScene, ObservableObject {
 
     #if SCREENSHOTS
     private var isHolding = false
+
+    /// Turns the crown towards a point ahead on the centre line.
+    private func autoSteer() {
+        guard let track = trackData, let physics = physicsEngine, let collision = collisionSystem,
+              raceCountdown?.isCountingDown == false else { return }
+        let points = track.points
+        var index = collision.currentSegmentIndex, ahead: CGFloat = 0
+        while ahead < 38 {
+            let next = (index + 1) % points.count
+            ahead += hypot(points[next].x - points[index].x, points[next].y - points[index].y)
+            index = next
+        }
+        let target = atan2(points[index].y - physics.carPosition.y, points[index].x - physics.carPosition.x)
+        let error = remainder(target - physics.carHeading, 2 * .pi)
+        let turn = max(-0.9, min(0.9, Double(error * 0.22 / GameConfig.maxTurnRate)))
+        crownRotation = remainder(crownRotation - turn, 2)
+    }
 
     /// Puts the race at one moment and leaves it there for the capture.
     private func hold(_ pose: ScreenshotMode.Pose) {
