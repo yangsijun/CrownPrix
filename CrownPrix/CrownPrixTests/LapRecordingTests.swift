@@ -42,7 +42,7 @@ final class LapRecordingTests: XCTestCase {
         XCTAssertEqual(decoded, trace)
     }
 
-    func testCarStyleNeedsPro() {
+    func testOnlyBodyColourIsFree() {
         let defaults = UserDefaults.standard
         let savedPro = defaults.object(forKey: "pro.active")
         let savedStyle = CarStyle.saved
@@ -53,11 +53,12 @@ final class LapRecordingTests: XCTestCase {
         CarStyle.saved = CarStyle(body: .teal, helmet: .yellow, livery: .stripe, accent: .white, number: 44)
 
         defaults.set(false, forKey: "pro.active")
-        XCTAssertEqual(CarStyle.active, .standard)
+        var free = CarStyle.standard
+        free.body = .teal
+        XCTAssertEqual(CarStyle.active, free)
 
         defaults.set(true, forKey: "pro.active")
-        XCTAssertEqual(CarStyle.active.body, .teal)
-        XCTAssertEqual(CarStyle.active.number, 44)
+        XCTAssertEqual(CarStyle.active, CarStyle.saved)
     }
 
     /// SpriteKit calls the scene's nonisolated overrides; their bodies assume

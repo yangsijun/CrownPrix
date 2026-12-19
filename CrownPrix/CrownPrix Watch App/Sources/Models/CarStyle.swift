@@ -36,8 +36,8 @@ enum Livery: String, CaseIterable, Identifiable {
     }
 }
 
-/// How the player's car looks. Changing it is a Pro feature: everyone else
-/// races the standard red car, whatever was saved before.
+/// How the player's car looks. The body colour is free; helmet, livery and
+/// number are Pro, and stay standard without it whatever was saved before.
 struct CarStyle: Equatable {
     var body: CarColor
     var helmet: HelmetColor
@@ -51,7 +51,15 @@ struct CarStyle: Equatable {
 
     /// What races and previews use.
     static var active: CarStyle {
-        ProStore.isProCached ? saved : .standard
+        saved.allowed(isPro: ProStore.isProCached)
+    }
+
+    /// This style with the Pro parts reset unless the player has Pro.
+    func allowed(isPro: Bool) -> CarStyle {
+        guard !isPro else { return self }
+        var style = CarStyle.standard
+        style.body = body
+        return style
     }
 
     /// The player's own choice, kept even while Pro is not active.

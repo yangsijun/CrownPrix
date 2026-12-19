@@ -103,7 +103,7 @@ enum ScreenshotMode {
         let defaults = UserDefaults.standard
         defaults.set(LeaderboardIDs.generation, forKey: "leaderboardGeneration")
         defaults.set(PersistenceManager.trackGeometryVersion, forKey: "trackGeometryVersion")
-        defaults.set(true, forKey: "pro.unlockedOnPhone")
+        defaults.set(screenName != "garage-free", forKey: "pro.unlockedOnPhone")
         for (id, time) in data.bestTimes { PersistenceManager.forceSetBestTime(trackId: id, time: time) }
         for (id, rank) in data.ranks { PersistenceManager.setCachedRank(rank, trackId: id) }
         data.recent.reversed().forEach(PersistenceManager.noteRecentTrack)

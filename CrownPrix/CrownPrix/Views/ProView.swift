@@ -19,7 +19,7 @@ struct ProView: View {
         Feature(clip: "pro-analysis", title: "Lap analysis",
                 detail: "See where you gained and lost time, sector by sector, on your iPhone."),
         Feature(clip: "pro-garage", title: "Make it yours",
-                detail: "Car and helmet colours, liveries and your race number."),
+                detail: "Liveries, helmet colours and your race number."),
     ]
 
     var body: some View {

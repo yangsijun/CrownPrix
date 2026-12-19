@@ -49,7 +49,7 @@ SLIDES = [
     ("analysis", "phone", {"en-US": ("See where you gained time.", "Lap analysis, with Crown Prix Pro"),
                            "ko": ("어디서 빨랐는지 한눈에", "랩 분석 · Crown Prix Pro 필요")}),
     ("garage", "watch", {"en-US": ("Make the car yours.", "Custom liveries, with Crown Prix Pro"),
-                         "ko": ("나만의 차로 달리세요", "차량 꾸미기 · Crown Prix Pro 필요")}),
+                         "ko": ("나만의 차로 달리세요", "리버리와 번호 · Crown Prix Pro 필요")}),
 ]
 BANNER_TEXT = {"en-US": ("Crown Prix", "The tiniest race\non your wrist"),
                "ko": ("Crown Prix", "손목 위의\n가장 작은 레이스")}

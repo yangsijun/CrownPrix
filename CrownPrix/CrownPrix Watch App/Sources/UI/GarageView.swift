@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Car customisation, a Pro feature. Without Pro the picks are shown but
-/// locked, and races use the standard car.
+/// Car customisation. The body colour is free; the other picks are shown but
+/// locked without Pro.
 struct GarageView: View {
     @ObservedObject private var pro = ProStore.shared
     @State private var style = CarStyle.saved
@@ -9,12 +9,16 @@ struct GarageView: View {
     var body: some View {
         List {
             Section {
-                CarPreviewView(style: pro.isPro ? style : .standard)
+                CarPreviewView(style: style.allowed(isPro: pro.isPro))
                     .frame(width: 34, height: 68)
                     .padding(10)
                     .frame(maxWidth: .infinity)
                     .background(RoundedRectangle(cornerRadius: 8).fill(Color(white: 0.35)))
                     .listRowBackground(Color.clear)
+            }
+
+            Section("Body") {
+                swatches(CarColor.allCases, isFree: true, selected: style.body, color: \.swiftUIColor) { style.body = $0 }
             }
 
             if !pro.isPro {
@@ -28,9 +32,6 @@ struct GarageView: View {
                 }
             }
 
-            Section("Body") {
-                swatches(CarColor.allCases, selected: style.body, color: \.swiftUIColor) { style.body = $0 }
-            }
             Section("Helmet") {
                 swatches(HelmetColor.allCases, selected: style.helmet, color: \.swiftUIColor) { style.helmet = $0 }
             }
@@ -54,15 +55,15 @@ struct GarageView: View {
         .navigationTitle("Garage")
         #if SCREENSHOTS
         .task {
-            // Clip for the iPhone's Pro tab: tries on one look after another.
+            // Clip for the iPhone's Pro tab: tries on one Pro look after another.
             guard ScreenshotMode.screenName == "garage-demo" else { return }
             let looks: [CarStyle] = [
-                CarStyle(body: .red, helmet: .yellow, livery: .stripe, accent: .white, number: 71),
-                CarStyle(body: .teal, helmet: .white, livery: .wings, accent: .white, number: 14),
+                CarStyle(body: .blue, helmet: .yellow, livery: .stripe, accent: .white, number: 71),
+                CarStyle(body: .blue, helmet: .white, livery: .wings, accent: .orange, number: 14),
                 CarStyle(body: .blue, helmet: .orange, livery: .stripe, accent: .orange, number: 8),
-                CarStyle(body: .white, helmet: .red, livery: .wings, accent: .red, number: 27),
-                CarStyle(body: .orange, helmet: .blue, livery: .stripe, accent: .blue, number: 4),
-                CarStyle(body: .pink, helmet: .standard, livery: .wings, accent: .blue, number: 99),
+                CarStyle(body: .blue, helmet: .red, livery: .wings, accent: .white, number: 27),
+                CarStyle(body: .blue, helmet: .pink, livery: .stripe, accent: .pink, number: 4),
+                CarStyle(body: .blue, helmet: .green, livery: .wings, accent: .red, number: 99),
             ]
             while !Task.isCancelled {
                 for look in looks {
@@ -73,18 +74,19 @@ struct GarageView: View {
         }
         #endif
         .onChange(of: style) { _, newValue in
-            guard pro.isPro else { return }
             CarStyle.saved = newValue
         }
     }
 
     private func swatches<Item: Identifiable & Equatable>(
         _ items: [Item],
+        isFree: Bool = false,
         selected: Item,
         color: KeyPath<Item, Color>,
         pick: @escaping (Item) -> Void
     ) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 30))], spacing: 8) {
+        let isOpen = isFree || pro.isPro
+        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 30))], spacing: 8) {
             ForEach(items) { item in
                 Circle()
                     .fill(item[keyPath: color])
@@ -98,10 +100,10 @@ struct GarageView: View {
                                 .shadow(radius: 1)
                         }
                     }
-                    .onTapGesture { if pro.isPro { pick(item) } }
+                    .onTapGesture { if isOpen { pick(item) } }
             }
         }
-        .opacity(pro.isPro ? 1 : 0.4)
+        .opacity(isOpen ? 1 : 0.4)
         .padding(.vertical, 4)
     }
 }
