@@ -186,7 +186,7 @@ SIZE = (886, 1920)
 PRO = {"en-US": "Crown Prix Pro · In-app purchase", "ko": "Crown Prix Pro · 앱 내 구입"}
 SCENES = [
     ("suzuka", 4.0, 6.0, {"en-US": ("Steer with the Crown.", "Real racing on your wrist"),
-                          "ko": ("크라운으로 조향하세요", "손목 위에서 펼쳐지는 진짜 레이스")}),
+                          "ko": ("크라운을 돌려 코너를 공략하세요", "손목 위에서 펼쳐지는 진짜 레이스")}),
     ("suzuka", 12.5, 4.8, {"en-US": ("24 circuits at real length.", "The full 2027 calendar, corner by corner"),
                            "ko": ("실제 길이 그대로, 24개 서킷", "2027 시즌 캘린더를 코너 하나까지")}),
     ("sepang", 10.5, 4.8, {"en-US": ("4 more circuits.", PRO["en-US"]), "ko": ("4개의 추가 서킷", PRO["ko"])}),
