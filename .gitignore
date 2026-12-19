@@ -11,6 +11,7 @@ __pycache__/
 
 # Local upload reports and generated screenshot outputs
 screenshots/.asc/reports/
+.asc/reports/
 screenshots/framed/
 screenshots/shots/
 screenshots/shots-ko/

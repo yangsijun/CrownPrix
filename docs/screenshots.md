@@ -19,7 +19,7 @@ Rankings in the screenshots come from `store/captures/dataset.json`, not Game Ce
    | iPhone 18 Pro | `board:silverstone` → `board`, `championship`, `analysis:spa` → `analysis` |
    | iPhone Duo | same as iPhone, prefixed `duo-`, with `--display=3` |
 
-   The Duo's inner display is black until the device is opened and rotated to portrait in Xcode's Device Hub.
+   The Duo's inner display is black until the device is opened and rotated to portrait in Xcode's Device Hub. The hinge slider only reaches the device when dragged with the window in front.
    Boot the iPhone paired with the watch, or the watch shows the disconnected icon.
 4. Put Apple's bezels (developer.apple.com/design/resources, not in this repo) in `store/bezels/`: `watch-46mm.png` (Series 11 46mm, Titanium Natural, Stone Gray band), `iphone-18-pro.png` (Silver), `iphone-duo-inner.png` (Star White, inner, open, portrait).
 5. `uv run scripts/make_store_shots.py` composes `store/shots/`. The Apple Watch set (`store/shots/watch/`) is the plain captures.
