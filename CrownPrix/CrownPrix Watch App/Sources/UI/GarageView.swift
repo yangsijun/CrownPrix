@@ -5,6 +5,7 @@ import SwiftUI
 struct GarageView: View {
     @ObservedObject private var pro = ProStore.shared
     @State private var style = CarStyle.saved
+    @State private var showsPro = false
 
     var body: some View {
         List {
@@ -23,38 +24,59 @@ struct GarageView: View {
 
             if !pro.isPro {
                 Section {
-                    NavigationLink {
-                        ProView()
-                    } label: {
-                        Label("Unlock with Pro", systemImage: "lock.fill")
-                            .foregroundStyle(.red)
+                    Button { showsPro = true } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "crown.fill")
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Unlock Pro").font(.headline)
+                                Text("Helmet, livery and number")
+                                    .font(.caption2)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .foregroundStyle(.white)
                     }
+                    .listRowBackground(RoundedRectangle(cornerRadius: 12).fill(.red))
                 }
             }
 
-            Section("Helmet") {
-                swatches(HelmetColor.allCases, selected: style.helmet, color: \.swiftUIColor) { style.helmet = $0 }
+            Section {
+                swatches(HelmetColor.allCases, selected: style.allowed(isPro: pro.isPro).helmet, color: \.swiftUIColor) { style.helmet = $0 }
+            } header: {
+                proHeader("Helmet")
             }
-            Section("Livery") {
-                Picker("Livery", selection: $style.livery) {
-                    ForEach(Livery.allCases) { Text($0.title).tag($0) }
+            Section {
+                if pro.isPro {
+                    Picker("Livery", selection: $style.livery) {
+                        ForEach(Livery.allCases) { Text($0.title).tag($0) }
+                    }
+                } else {
+                    lockedRow("Livery", value: Livery.plain.title)
                 }
-                .disabled(!pro.isPro)
-                if style.livery != .plain {
+                if pro.isPro, style.livery != .plain {
                     swatches(CarColor.allCases, selected: style.accent, color: \.swiftUIColor) { style.accent = $0 }
                 }
+            } header: {
+                proHeader("Livery")
             }
-            Section("Number") {
-                Picker("Number", selection: $style.number) {
-                    Text("None").tag(Int?.none)
-                    ForEach(1...99, id: \.self) { Text("\($0)").tag(Int?.some($0)) }
+            Section {
+                if pro.isPro {
+                    Picker("Number", selection: $style.number) {
+                        Text("None").tag(Int?.none)
+                        ForEach(1...99, id: \.self) { Text("\($0)").tag(Int?.some($0)) }
+                    }
+                } else {
+                    lockedRow("Number", value: "None")
                 }
+            } header: {
+                proHeader("Number")
             }
-            .disabled(!pro.isPro)
         }
         .navigationTitle("Garage")
+        .navigationDestination(isPresented: $showsPro) { ProView() }
         #if SCREENSHOTS
         .task {
+            if ScreenshotMode.screenName == "garage-pro" { showsPro = true }
             // Clip for the iPhone's Pro tab: tries on one Pro look after another.
             guard ScreenshotMode.screenName == "garage-demo" else { return }
             let looks: [CarStyle] = [
@@ -75,6 +97,25 @@ struct GarageView: View {
         #endif
         .onChange(of: style) { _, newValue in
             CarStyle.saved = newValue
+        }
+    }
+
+    @ViewBuilder
+    private func proHeader(_ title: String) -> some View {
+        if pro.isPro {
+            Text(title)
+        } else {
+            Label(title, systemImage: "lock.fill")
+        }
+    }
+
+    private func lockedRow(_ title: String, value: String) -> some View {
+        Button { showsPro = true } label: {
+            VStack(alignment: .leading) {
+                Text(title)
+                Text(value).font(.footnote).foregroundStyle(.secondary)
+            }
+            .opacity(0.5)
         }
     }
 
@@ -100,7 +141,7 @@ struct GarageView: View {
                                 .shadow(radius: 1)
                         }
                     }
-                    .onTapGesture { if isOpen { pick(item) } }
+                    .onTapGesture { if isOpen { pick(item) } else { showsPro = true } }
             }
         }
         .opacity(isOpen ? 1 : 0.4)
