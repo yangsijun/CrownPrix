@@ -41,7 +41,11 @@ struct LapHistoryView: View {
             } header: {
                 Text("My Laps")
             } footer: {
-                Text("\(laps.count) laps")
+                if laps.count < LapTrace.keptLatest {
+                    Text("\(laps.count) laps")
+                } else {
+                    Text("\(laps.count) laps. Your \(LapTrace.keptFastest) fastest and \(LapTrace.keptLatest) latest laps on each circuit are kept.")
+                }
             }
         }
     }

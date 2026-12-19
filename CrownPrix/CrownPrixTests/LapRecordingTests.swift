@@ -42,6 +42,22 @@ final class LapRecordingTests: XCTestCase {
         XCTAssertEqual(decoded, trace)
     }
 
+    func testKeepsTheFastestAndTheLatestLaps() {
+        func lap(day: Int, time: Double) -> LapTrace {
+            LapTrace(id: UUID(), trackId: "spa", date: Date(timeIntervalSince1970: Double(day) * 86_400), lapTime: time,
+                     sectorTimes: [], times: [], xs: [], ys: [])
+        }
+        // The 15 oldest laps are the fastest, the rest only get newer.
+        let old = (0..<15).map { lap(day: $0, time: 60 + Double($0)) }
+        let new = (15..<100).map { lap(day: $0, time: 90) }
+        let kept = LapTrace.kept(from: (old + new).shuffled())
+        XCTAssertEqual(kept.map(\.id), (old.prefix(10) + new.suffix(50)).reversed().map(\.id))
+        // A fast lap that is also recent takes no extra place.
+        let improving = (0..<100).map { lap(day: $0, time: 200 - Double($0)) }
+        XCTAssertEqual(LapTrace.kept(from: improving).count, 50)
+        XCTAssertEqual(LapTrace.kept(from: old).count, 15)
+    }
+
     func testLapKeepsTheCarItWasDrivenWith() throws {
         let car = CarStyle(body: .navy, helmet: .pink, livery: .wings, accent: .orange, number: 7)
         let recorder = LapRecorder(pointCount: 2)

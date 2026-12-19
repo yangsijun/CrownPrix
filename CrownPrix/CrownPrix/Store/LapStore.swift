@@ -2,7 +2,8 @@ import Combine
 import Foundation
 
 /// Laps the watch sent, kept on the iPhone for analysis. One JSON file per
-/// lap under Application Support/Laps/<trackId>/<lapId>.json.
+/// lap under Application Support/Laps/<trackId>/<lapId>.json. Laps that are
+/// neither among the fastest nor the latest of their circuit are deleted.
 @MainActor
 final class LapStore: ObservableObject {
     static let shared = LapStore()
@@ -47,14 +48,25 @@ final class LapStore: ObservableObject {
         do {
             let dir = root.appendingPathComponent(trace.trackId, isDirectory: true)
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            try JSONEncoder().encode(trace).write(to: dir.appendingPathComponent("\(trace.id.uuidString).json"), options: .atomic)
+            try JSONEncoder().encode(trace).write(to: fileURL(trace.id, trackId: trace.trackId), options: .atomic)
         } catch {
             print("[LapStore] save failed: \(error)")
             return
         }
-        var laps = laps(for: trace.trackId)
-        laps.append(trace)
-        lapsByTrack[trace.trackId] = laps.sorted { $0.date > $1.date }
+        lapsByTrack[trace.trackId] = prune(laps(for: trace.trackId) + [trace], trackId: trace.trackId)
+    }
+
+    private func prune(_ laps: [LapTrace], trackId: String) -> [LapTrace] {
+        let kept = LapTrace.kept(from: laps)
+        let keptIDs = Set(kept.map(\.id))
+        for lap in laps where !keptIDs.contains(lap.id) {
+            try? FileManager.default.removeItem(at: fileURL(lap.id, trackId: trackId))
+        }
+        return kept
+    }
+
+    private func fileURL(_ id: UUID, trackId: String) -> URL {
+        root.appendingPathComponent(trackId, isDirectory: true).appendingPathComponent("\(id.uuidString).json")
     }
 
     private func load() {
@@ -69,7 +81,7 @@ final class LapStore: ObservableObject {
                 return try? decoder.decode(LapTrace.self, from: data)
             }
             if !laps.isEmpty {
-                result[dir.lastPathComponent] = laps.sorted { $0.date > $1.date }
+                result[dir.lastPathComponent] = prune(laps, trackId: dir.lastPathComponent)
             }
         }
         lapsByTrack = result

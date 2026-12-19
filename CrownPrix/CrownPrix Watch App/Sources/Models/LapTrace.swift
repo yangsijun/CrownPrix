@@ -21,4 +21,15 @@ nonisolated struct LapTrace: Codable, Identifiable, Equatable {
     let ys: [Float]
     /// The car as it looked on this lap; nil for laps from before it was kept.
     var car: CarStyle?
+
+    static let keptFastest = 10
+    static let keptLatest = 50
+
+    /// The laps of one circuit worth keeping, newest first: the fastest ones
+    /// and the latest ones.
+    static func kept(from laps: [LapTrace]) -> [LapTrace] {
+        let newest = laps.sorted { $0.date > $1.date }
+        let fastest = Set(laps.sorted { $0.lapTime < $1.lapTime }.prefix(keptFastest).map(\.id))
+        return newest.enumerated().filter { $0.offset < keptLatest || fastest.contains($0.element.id) }.map(\.element)
+    }
 }
