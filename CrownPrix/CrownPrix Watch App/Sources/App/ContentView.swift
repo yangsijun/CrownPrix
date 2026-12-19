@@ -9,7 +9,11 @@ enum AppScreen {
 }
 
 struct ContentView: View {
+    #if SCREENSHOTS
+    @State private var screen: AppScreen = ScreenshotMode.initialScreen
+    #else
     @State private var screen: AppScreen = .home
+    #endif
     @State private var lastResultData: RaceCompletionData?
     @State private var scoreSubmissionTask: Task<Void, Never>?
     /// Set when the track list is opened from a result, so it can wait for

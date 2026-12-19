@@ -14,7 +14,12 @@ final class LapStore: ObservableObject {
     private init() {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         root = base.appendingPathComponent("Laps", isDirectory: true)
+        #if SCREENSHOTS
+        lapsByTrack = Dictionary(grouping: ScreenshotMode.data.laps, by: \.trackId)
+            .mapValues { $0.sorted { $0.date > $1.date } }
+        #else
         load()
+        #endif
     }
 
     /// Newest first.

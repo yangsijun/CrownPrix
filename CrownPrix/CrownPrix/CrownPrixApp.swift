@@ -8,6 +8,12 @@ struct CrownPrixApp: App {
 
     var body: some Scene {
         WindowGroup {
+            #if SCREENSHOTS
+            ScreenshotRoot()
+                .environmentObject(gcManager)
+                .preferredColorScheme(.dark)
+                .tint(.red)
+            #else
             ContentView()
                 .environmentObject(gcManager)
                 .preferredColorScheme(.dark)
@@ -29,8 +35,10 @@ struct CrownPrixApp: App {
                     // Drain any pending retry queue items
                     Task { await SupabaseRetryQueue.shared.drain() }
                 }
+            #endif
         }
         .onChange(of: scenePhase) {
+            #if !SCREENSHOTS
             if scenePhase == .active {
                 GameCenterManager.shared.authenticate()
                 // Purchases made on the watch or restored elsewhere land here,
@@ -41,6 +49,7 @@ struct CrownPrixApp: App {
                     Task { await SupabaseRetryQueue.shared.drain() }
                 }
             }
+            #endif
         }
     }
 }

@@ -202,6 +202,13 @@ final class GameScene: SKScene, ObservableObject {
     private func step(_ currentTime: TimeInterval) {
         setupIfNeeded()
 
+        #if SCREENSHOTS
+        if let pose = ScreenshotMode.pose {
+            hold(pose)
+            return
+        }
+        #endif
+
         let dt = lastUpdateTime > 0 ? currentTime - lastUpdateTime : 1.0 / Double(GameConfig.targetFrameRate)
         lastUpdateTime = currentTime
 
@@ -271,6 +278,39 @@ final class GameScene: SKScene, ObservableObject {
             )
         }
     }
+
+    #if SCREENSHOTS
+    private var isHolding = false
+
+    /// Puts the race at one moment and leaves it there for the capture.
+    private func hold(_ pose: ScreenshotMode.Pose) {
+        guard !isHolding, let track = trackData, let physics = physicsEngine else { return }
+        isHolding = true
+        if let lights = pose.lights {
+            raceCountdown?.update(deltaTime: Double(lights) - 0.5)
+            return
+        }
+        // Lights on, lights out, go: one state change per call.
+        raceCountdown?.update(deltaTime: 10)
+        raceCountdown?.update(deltaTime: 0)
+        raceCountdown?.update(deltaTime: 0)
+
+        let n = track.points.count
+        let i = Int(pose.progress * Double(n))
+        let a = track.points[(i + n - 2) % n], p = track.points[i], b = track.points[(i + 2) % n]
+        let direction = atan2(b.y - a.y, b.x - a.x)
+        physics.carPosition = CGPoint(x: p.x - sin(direction) * pose.offset, y: p.y + cos(direction) * pose.offset)
+        physics.carHeading = direction + pose.yaw * .pi / 180
+        carNode?.position = physics.carPosition
+        carNode?.zRotation = physics.carHeading
+        cameraController?.update(carPosition: physics.carPosition, carHeading: physics.carHeading, deltaTime: 10)
+        minimap?.update(carPosition: physics.carPosition)
+        timerHUD?.update(deltaTime: pose.time, speed: pose.kmh / GameConfig.displaySpeedScale)
+        for (sector, s) in pose.sectors.enumerated() {
+            timerHUD?.showSectorTime(sector: sector, time: s.time, color: ScreenshotMode.color(s.color))
+        }
+    }
+    #endif
 
     nonisolated override func didSimulatePhysics() {
         MainActor.assumeIsolated { afterPhysics() }

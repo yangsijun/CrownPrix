@@ -16,7 +16,11 @@ final class ProStore: ObservableObject {
     private var updates: Task<Void, Never>?
 
     private init() {
+        #if SCREENSHOTS
+        isPro = true
+        #else
         isPro = UserDefaults.standard.bool(forKey: Self.cacheKey)
+        #endif
     }
 
     func start() {

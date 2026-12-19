@@ -68,6 +68,9 @@ final class GameCenterManager: ObservableObject {
     private static func gcMs(_ t: TimeInterval) -> Int { Int((t * 1000).rounded()) }
 
     func loadLeaderboard(leaderboardId: String, topCount: Int) async throws -> LeaderboardData {
+        #if SCREENSHOTS
+        if ScreenshotMode.screenName == "result" { return ScreenshotMode.resultBoard }
+        #endif
         #if DEBUG
         if Self.isDevLeaderboard(leaderboardId) {
             return Self.mockLeaderboardData()

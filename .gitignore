@@ -18,3 +18,6 @@ screenshots/shots-watch/
 
 # ship-app build artifacts
 store/build/
+
+# Apple's product bezels: their licence does not allow redistribution
+store/bezels/

@@ -36,7 +36,11 @@ struct ScoreSubmission: Equatable {
 final class GameCenterManager: ObservableObject {
     static let shared = GameCenterManager()
     @Published private(set) var lastSubmission: ScoreSubmission?
+    #if SCREENSHOTS
+    @Published var isAuthenticated = true
+    #else
     @Published var isAuthenticated = false
+    #endif
 
     func authenticate() {
         // GameKit does not promise which thread calls this; only a Sendable
@@ -97,6 +101,9 @@ final class GameCenterManager: ObservableObject {
     }
 
     func loadLeaderboard(leaderboardId: String, topCount: Int) async -> [String: Any] {
+        #if SCREENSHOTS
+        return ScreenshotMode.leaderboard(id: leaderboardId, topCount: topCount)
+        #else
         guard !TrackRegistry.isDevelopmentLeaderboard(leaderboardId) else {
             return ["entries": [], "localPlayer": NSNull(), "error": true]
         }
@@ -137,6 +144,7 @@ final class GameCenterManager: ObservableObject {
             print("[GC] loadLeaderboard FAILED \(leaderboardId): \(error)")
             return ["entries": [], "localPlayer": NSNull(), "error": true]
         }
+        #endif
     }
 
     func loadGlobalBestSectorTimes(trackId: String) async -> [Double] {
@@ -269,11 +277,25 @@ final class GameCenterManager: ObservableObject {
 
         let allLeaderboardIDs = TrackRegistry.championshipTracks.map { $0.leaderboardId }
         let trackByLeaderboard = Dictionary(uniqueKeysWithValues: TrackRegistry.championshipTracks.map { ($0.leaderboardId, $0) })
+        #if SCREENSHOTS
+        let localName = ScreenshotMode.data.localPlayer
+        #else
         let localName = GKLocalPlayer.local.displayName
+        #endif
 
         // playerName -> [TrackResult]
         var playerTracks: [String: [ChampionshipStanding.TrackResult]] = [:]
 
+        #if SCREENSHOTS
+        for meta in trackByLeaderboard.values {
+            for entry in ScreenshotMode.entries(trackId: meta.id).prefix(topPerTrack) {
+                playerTracks[entry.playerName, default: []].append(ChampionshipStanding.TrackResult(
+                    trackId: meta.id, trackName: meta.displayName, flag: meta.flag,
+                    rank: entry.rank, points: Self.f1Points[entry.rank - 1]
+                ))
+            }
+        }
+        #else
         do {
             let leaderboards = try await GKLeaderboard.loadLeaderboards(IDs: allLeaderboardIDs)
             for lb in leaderboards {
@@ -299,6 +321,7 @@ final class GameCenterManager: ObservableObject {
         } catch {
             print("[GC] loadLeaderboards batch failed: \(error)")
         }
+        #endif
 
         let standings = playerTracks.map { (name, tracks) in
             ChampionshipStanding(
@@ -321,6 +344,9 @@ final class GameCenterManager: ObservableObject {
     }
 
     func loadSectorRecords(trackId: String) async -> [SectorRecord?] {
+        #if SCREENSHOTS
+        return ScreenshotMode.sectorRecords(trackId: trackId)
+        #else
         guard !TrackRegistry.isDevelopmentTrack(trackId) else { return [nil, nil, nil] }
         guard isAuthenticated else { return [nil, nil, nil] }
         var result: [SectorRecord?] = [nil, nil, nil]
@@ -343,5 +369,6 @@ final class GameCenterManager: ObservableObject {
             }
         }
         return result
+        #endif
     }
 }
