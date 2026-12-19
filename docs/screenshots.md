@@ -30,6 +30,6 @@ Rankings in the screenshots come from `store/captures/dataset.json`, not Game Ce
 The Pro tab's looping clips and the App Store preview come from simulator recordings in `store/captures/clips/`.
 
 1. With the same capture build on the 46mm watch, record `CP_SCREEN=drive:<track>` (the car drives itself; `suzuka`, `catalunya`, `zandvoort`, `sepang`, `imola`, 22 seconds) and `garage-demo` with `simctl io <id> recordVideo --codec=h264`. Save an iPhone screenshot of `analysis-clip:spa` as `analysis.png`.
-2. `uv run scripts/make_clips.py` writes the app's clips to `CrownPrix/CrownPrix/Resources/` and the previews to `store/previews/`.
+2. `uv run scripts/make_clips.py` renders the header clip from the game code (`scripts/render_hero.swift`, sharper than a watch recording) and writes the app's clips to `CrownPrix/CrownPrix/Resources/` and the previews to `store/previews/`.
 
 `CP_SCREEN=pro-locked` shows the Pro tab before purchase.

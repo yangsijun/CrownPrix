@@ -49,6 +49,28 @@ def pan(height: int, rest: int, travel: int) -> str:
     return f"fps=30,crop=1206:{height}:0:'{rest}+{travel}*({ease})'"
 
 
+def hero() -> None:
+    """Render twice as large as an iPhone needs (440 pt at 3x) and scale down, for smooth edges."""
+    watch = ROOT / "CrownPrix/CrownPrix Watch App"
+    sources = [watch / "Sources" / f for f in (
+        "Config/GameConfig.swift", "Game/CameraController.swift", "Game/CarNode.swift", "Game/CollisionSystem.swift",
+        "Game/PhysicsEngine.swift", "Game/TrackRenderer.swift", "Models/CarColor.swift", "Models/CarStyle.swift",
+        "Models/TrackData.swift", "Models/TrackPoint.swift")]
+    w, h = 2640, 1524
+    with tempfile.TemporaryDirectory() as d:
+        tool = Path(d) / "render_hero"
+        subprocess.run(["swiftc", "-O", "-parse-as-library", "-default-isolation", "MainActor",
+                        *sources, ROOT / "scripts/render_hero.swift", "-o", tool], check=True)
+        frames = subprocess.Popen([tool, watch / "Resources/PreprocessedTracks/zandvoort.json", "zandvoort", "6.9", "9",
+                                   str(w), str(h)], stdout=subprocess.PIPE)
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgra", "-s", f"{w}x{h}", "-r", "60",
+                        "-i", "-", "-vf", "scale=1320:762:flags=area", *X264, "-crf", "20", str(APP / "pro-hero.mp4")],
+                       stdin=frames.stdout, check=True)
+        frames.stdout.close()
+        if frames.wait():
+            raise SystemExit("render_hero failed")
+
+
 def app_clips() -> None:
     APP.mkdir(exist_ok=True)
     full = "fps=30,scale=832:992:flags=lanczos,setsar=1,settb=AVTB"
@@ -56,8 +78,7 @@ def app_clips() -> None:
     inputs = [a for n, s, d in PRO_LAPS for a in ("-ss", s, "-t", d, "-i", CLIPS / f"{n}.mov")]
     graph = ";".join(f"[{i}]{full}[v{i}]" for i in range(4)) + ";" + crossfade([d for *_, d in PRO_LAPS])
     ffmpeg(*inputs, "-filter_complex", graph, "-map", "[out]", *X264, "-crf", 20, "-an", APP / "pro-circuits.mp4")
-    ffmpeg("-ss", 12, "-t", 9, "-i", CLIPS / "zandvoort.mov", "-vf", "fps=30,crop=416:240:0:170,scale=1248:720:flags=lanczos",
-           *X264, "-crf", 21, "-an", APP / "pro-hero.mp4")
+    hero()
     ffmpeg("-ss", 3, "-t", 7.2, "-i", CLIPS / "garage.mov", "-vf", full, *X264, "-crf", 20, "-an", APP / "pro-garage.mp4")
     ffmpeg("-loop", 1, "-t", 9, "-i", CLIPS / "analysis.png", "-vf", f"{pan(1438, 430, 754)},scale=832:992:flags=lanczos",
            *X264, "-crf", 20, "-an", APP / "pro-analysis.mp4")
