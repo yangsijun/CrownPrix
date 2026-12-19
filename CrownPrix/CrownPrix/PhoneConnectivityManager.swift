@@ -30,6 +30,10 @@ final class PhoneConnectivityManager: NSObject, ObservableObject, WCSessionDeleg
         pushContext()
     }
 
+    func sendCarStyle() {
+        pushContext()
+    }
+
     /// updateApplicationContext replaces the whole context, so every value the
     /// watch needs goes out together.
     private func pushContext() {
@@ -50,6 +54,9 @@ final class PhoneConnectivityManager: NSObject, ObservableObject, WCSessionDeleg
         if let isPro = lastProStatus {
             context["isPro"] = isPro
         }
+        if let style = CarStyle.syncPayload {
+            context["carStyle"] = style
+        }
         guard context.count > 1 else { return }
         do {
             try session.updateApplicationContext(context)
@@ -62,7 +69,15 @@ final class PhoneConnectivityManager: NSObject, ObservableObject, WCSessionDeleg
 
     nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: (any Error)?) {
         guard activationState == .activated else { return }
-        Task { @MainActor in self.pushContext() }
+        Task { @MainActor in
+            // Garage picks the watch left while this app was not running.
+            self.receiveContext(WCSession.default.receivedApplicationContext)
+            self.pushContext()
+        }
+    }
+    nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
+        let context = WCPayload(value: applicationContext)
+        Task { @MainActor in self.receiveContext(context.value) }
     }
     nonisolated func sessionWatchStateDidChange(_ session: WCSession) {
         Task { @MainActor in self.pushContext() }
@@ -84,6 +99,12 @@ final class PhoneConnectivityManager: NSObject, ObservableObject, WCSessionDeleg
     }
 
     // MARK: - Handlers (main actor)
+
+    private func receiveContext(_ context: [String: Any]) {
+        if let style = context["carStyle"] as? [String: Any] {
+            CarStyle.receive(style)
+        }
+    }
 
     private func handleMessage(_ message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
         guard let type = message["type"] as? String else {

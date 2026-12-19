@@ -24,6 +24,13 @@ struct ContentView: View {
                     }
 
                     NavigationStack {
+                        GarageView()
+                    }
+                    .tabItem {
+                        Label("Garage", systemImage: "paintpalette.fill")
+                    }
+
+                    NavigationStack {
                         ProView()
                     }
                     .tabItem {

@@ -56,6 +56,9 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Resources/AppIcon/CrownPrixIcon.icon,
+				Sources/Models/CarColor.swift,
+				Sources/Models/CarStyle.swift,
+				Sources/UI/CarPreviewView.swift,
 			);
 			target = AA240F072F2C0000000D0EFA /* CrownPrix */;
 		};

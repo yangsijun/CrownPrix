@@ -62,11 +62,12 @@ struct ScreenshotRoot: View {
     @State private var path: [Route]
 
     init() {
-        // "championship", "pro", "rankings", "board:<track>" or "analysis:<track>"
+        // "championship", "garage", "pro", "rankings", "board:<track>" or "analysis:<track>"
         let parts = (ProcessInfo.processInfo.environment["CP_SCREEN"] ?? "rankings").split(separator: ":").map(String.init)
         switch parts[0] {
         case "board": _tab = State(initialValue: "rankings"); _path = State(initialValue: [.board(parts[1])])
         case "analysis", "analysis-clip": _tab = State(initialValue: "rankings"); _path = State(initialValue: [.analysis(parts[1])])
+        case "garage-free", "garage-number": _tab = State(initialValue: "garage"); _path = State(initialValue: [])
         case "pro-locked": _tab = State(initialValue: "pro"); _path = State(initialValue: [])
         default: _tab = State(initialValue: parts[0]); _path = State(initialValue: [])
         }
@@ -84,6 +85,10 @@ struct ScreenshotRoot: View {
             NavigationStack { ChampionshipView() }
                 .tabItem { Label("Championship", systemImage: "trophy.fill") }
                 .tag("championship")
+
+            NavigationStack { GarageView() }
+                .tabItem { Label("Garage", systemImage: "paintpalette.fill") }
+                .tag("garage")
 
             NavigationStack { ProView() }
                 .tabItem { Label("Pro", systemImage: "crown.fill") }

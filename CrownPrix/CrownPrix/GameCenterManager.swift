@@ -296,30 +296,18 @@ final class GameCenterManager: ObservableObject {
             }
         }
         #else
-        do {
-            let leaderboards = try await GKLeaderboard.loadLeaderboards(IDs: allLeaderboardIDs)
-            for lb in leaderboards {
-                guard let meta = trackByLeaderboard[lb.baseLeaderboardID] else { continue }
-                do {
-                    let (_, entries, _) = try await lb.loadEntries(for: .global, timeScope: .allTime, range: NSRange(1...topPerTrack))
-                    for entry in entries {
-                        let rank = entry.rank
-                        let pts = rank <= Self.f1Points.count ? Self.f1Points[rank - 1] : 0
-                        let result = ChampionshipStanding.TrackResult(
-                            trackId: meta.id,
-                            trackName: meta.displayName,
-                            flag: meta.flag,
-                            rank: rank,
-                            points: pts
-                        )
-                        playerTracks[entry.player.displayName, default: []].append(result)
-                    }
-                } catch {
-                    print("[GC] calculateChampionship failed for \(meta.id): \(error)")
-                }
+        for (leaderboardID, entries) in await Self.loadTopEntries(allLeaderboardIDs, count: topPerTrack) {
+            guard let meta = trackByLeaderboard[leaderboardID] else { continue }
+            for entry in entries {
+                let pts = entry.rank <= Self.f1Points.count ? Self.f1Points[entry.rank - 1] : 0
+                playerTracks[entry.playerName, default: []].append(ChampionshipStanding.TrackResult(
+                    trackId: meta.id,
+                    trackName: meta.displayName,
+                    flag: meta.flag,
+                    rank: entry.rank,
+                    points: pts
+                ))
             }
-        } catch {
-            print("[GC] loadLeaderboards batch failed: \(error)")
         }
         #endif
 
@@ -335,6 +323,38 @@ final class GameCenterManager: ObservableObject {
 
         let localPlayer = standings.first { $0.isLocalPlayer }
         return ChampionshipResult(standings: standings, localPlayer: localPlayer)
+    }
+
+    /// The top entries of each board, several boards at a time: one after
+    /// another took a network round trip per track. A board that failed to
+    /// load is missing from the result.
+    private nonisolated static func loadTopEntries(
+        _ leaderboardIDs: [String], count: Int
+    ) async -> [String: [(playerName: String, rank: Int)]] {
+        let maxConcurrent = 8
+        return await withTaskGroup(of: (String, [(playerName: String, rank: Int)]?).self) { group in
+            var pending = leaderboardIDs[...]
+            func addNext() {
+                guard let id = pending.popFirst() else { return }
+                group.addTask {
+                    do {
+                        guard let lb = try await GKLeaderboard.loadLeaderboards(IDs: [id]).first else { return (id, nil) }
+                        let (_, entries, _) = try await lb.loadEntries(for: .global, timeScope: .allTime, range: NSRange(1...count))
+                        return (id, entries.map { ($0.player.displayName, $0.rank) })
+                    } catch {
+                        print("[GC] championship load FAILED \(id): \(error)")
+                        return (id, nil)
+                    }
+                }
+            }
+            for _ in 0..<maxConcurrent { addNext() }
+            var result: [String: [(playerName: String, rank: Int)]] = [:]
+            for await (id, entries) in group {
+                if let entries { result[id] = entries }
+                addNext()
+            }
+            return result
+        }
     }
 
     struct SectorRecord {

@@ -38,6 +38,7 @@ enum Livery: String, CaseIterable, Identifiable {
 
 /// How the player's car looks. The body colour is free; helmet, livery and
 /// number are Pro, and stay standard without it whatever was saved before.
+/// Both apps compile this file; the last pick on either device wins.
 struct CarStyle: Equatable {
     var body: CarColor
     var helmet: HelmetColor
@@ -48,11 +49,6 @@ struct CarStyle: Equatable {
     var number: Int?
 
     static let standard = CarStyle(body: .red, helmet: .standard, livery: .plain, accent: .white, number: nil)
-
-    /// What races and previews use.
-    static var active: CarStyle {
-        saved.allowed(isPro: ProStore.isProCached)
-    }
 
     /// This style with the Pro parts reset unless the player has Pro.
     func allowed(isPro: Bool) -> CarStyle {
@@ -75,18 +71,55 @@ struct CarStyle: Equatable {
                 number: number.flatMap { (1...99).contains($0) ? $0 : nil }
             )
         }
-        set {
-            let d = UserDefaults.standard
-            d.set(newValue.body.rawValue, forKey: Keys.body)
-            d.set(newValue.helmet.rawValue, forKey: Keys.helmet)
-            d.set(newValue.livery.rawValue, forKey: Keys.livery)
-            d.set(newValue.accent.rawValue, forKey: Keys.accent)
-            if let number = newValue.number {
-                d.set(number, forKey: Keys.number)
-            } else {
-                d.removeObject(forKey: Keys.number)
-            }
+        set { save(newValue, changedAt: Date().timeIntervalSince1970) }
+    }
+
+    private static func save(_ newValue: CarStyle, changedAt: TimeInterval) {
+        let d = UserDefaults.standard
+        d.set(newValue.body.rawValue, forKey: Keys.body)
+        d.set(newValue.helmet.rawValue, forKey: Keys.helmet)
+        d.set(newValue.livery.rawValue, forKey: Keys.livery)
+        d.set(newValue.accent.rawValue, forKey: Keys.accent)
+        if let number = newValue.number {
+            d.set(number, forKey: Keys.number)
+        } else {
+            d.removeObject(forKey: Keys.number)
         }
+        // Last: an open garage reloads when this moves.
+        d.set(changedAt, forKey: changedAtKey)
+    }
+
+    // MARK: - Sync between iPhone and Apple Watch
+
+    static let changedAtKey = "carStyle.changedAt"
+
+    /// When the saved style was picked: 0 for one saved before picks were
+    /// timed, nil when nothing was ever picked.
+    private static var changedAt: TimeInterval? {
+        let d = UserDefaults.standard
+        if let time = d.object(forKey: changedAtKey) as? Double { return time }
+        return d.object(forKey: Keys.body) == nil ? nil : 0
+    }
+
+    /// The saved style for the other device, nil when nothing was picked here.
+    static var syncPayload: [String: Any]? {
+        guard let changedAt else { return nil }
+        let style = saved
+        return ["body": style.body.rawValue, "helmet": style.helmet.rawValue, "livery": style.livery.rawValue,
+                "accent": style.accent.rawValue, "number": style.number ?? 0, "changedAt": changedAt]
+    }
+
+    /// Takes the other device's style if it was picked later than ours.
+    static func receive(_ payload: [String: Any]) {
+        guard let time = payload["changedAt"] as? Double, time > (changedAt ?? -1) else { return }
+        let number = payload["number"] as? Int ?? 0
+        save(CarStyle(
+            body: (payload["body"] as? String).flatMap(CarColor.init) ?? standard.body,
+            helmet: (payload["helmet"] as? String).flatMap(HelmetColor.init) ?? standard.helmet,
+            livery: (payload["livery"] as? String).flatMap(Livery.init) ?? standard.livery,
+            accent: (payload["accent"] as? String).flatMap(CarColor.init) ?? standard.accent,
+            number: (1...99).contains(number) ? number : nil
+        ), changedAt: time)
     }
 
     /// Light bodies need dark numbers.

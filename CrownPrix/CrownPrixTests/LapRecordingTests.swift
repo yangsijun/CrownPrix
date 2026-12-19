@@ -61,6 +61,40 @@ final class LapRecordingTests: XCTestCase {
         XCTAssertEqual(CarStyle.active, CarStyle.saved)
     }
 
+    func testLatestGaragePickWins() throws {
+        let defaults = UserDefaults.standard
+        let keys = ["selectedCarColor", "carStyle.helmet", "carStyle.livery", "carStyle.accent", "carStyle.number", CarStyle.changedAtKey]
+        let before = keys.map { defaults.object(forKey: $0) }
+        defer { for (key, value) in zip(keys, before) { defaults.set(value, forKey: key) } }
+
+        keys.forEach(defaults.removeObject)
+        XCTAssertNil(CarStyle.syncPayload, "a device that never picked must not overwrite the other")
+
+        // A colour from before picks were timed is sent, and loses to any timed pick.
+        defaults.set("teal", forKey: "selectedCarColor")
+        let untimed = try XCTUnwrap(CarStyle.syncPayload)
+        XCTAssertEqual(untimed["changedAt"] as? Double, 0)
+        keys.forEach(defaults.removeObject)
+        CarStyle.receive(untimed)
+        XCTAssertEqual(CarStyle.saved.body, .teal, "a device that never picked takes it")
+
+        let mine = CarStyle(body: .blue, helmet: .pink, livery: .wings, accent: .orange, number: 44)
+        CarStyle.saved = mine
+        var other = try XCTUnwrap(CarStyle.syncPayload)
+        let time = try XCTUnwrap(other["changedAt"] as? Double)
+        other["body"] = "white"
+        other["number"] = 0
+
+        other["changedAt"] = time - 1
+        CarStyle.receive(other)
+        XCTAssertEqual(CarStyle.saved, mine, "an older pick is ignored")
+
+        other["changedAt"] = time + 1
+        CarStyle.receive(other)
+        XCTAssertEqual(CarStyle.saved, CarStyle(body: .white, helmet: .pink, livery: .wings, accent: .orange, number: nil))
+        XCTAssertEqual(CarStyle.syncPayload?["changedAt"] as? Double, time + 1, "keeps the time it was picked")
+    }
+
     /// SpriteKit calls the scene's nonisolated overrides; their bodies assume
     /// the main actor. Swift 6 checks that at run time, so drive a few frames.
     func testGameSceneRunsFramesOnTheMainActor() throws {

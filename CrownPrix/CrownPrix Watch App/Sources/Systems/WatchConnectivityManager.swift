@@ -42,6 +42,7 @@ final class WatchConnectivityManager: NSObject, ObservableObject, WCSessionDeleg
             self.syncAuthStatus(session.receivedApplicationContext)
             print("[WC-Watch] activated, reachable=\(session.isReachable)")
             self.requestAuthStatus()
+            self.sendCarStyle()
             LapTraceStore.flushOutbox()
         }
     }
@@ -85,9 +86,23 @@ final class WatchConnectivityManager: NSObject, ObservableObject, WCSessionDeleg
         }
     }
 
+    /// Leaves the garage picks for the iPhone, which gets the latest one even
+    /// if it is not reachable now.
+    func sendCarStyle() {
+        guard WCSession.default.activationState == .activated, let style = CarStyle.syncPayload else { return }
+        do {
+            try WCSession.default.updateApplicationContext(["carStyle": style, "sentAt": Date().timeIntervalSince1970])
+        } catch {
+            print("[WC-Watch] updateApplicationContext failed: \(error)")
+        }
+    }
+
     private static let playerIDKey = "gc.currentPlayerID"
 
     private func syncAuthStatus(_ context: [String: Any]) {
+        if let style = context["carStyle"] as? [String: Any] {
+            CarStyle.receive(style)
+        }
         if let isPro = context["isPro"] as? Bool {
             ProStore.shared.setOwnedOnPhone(isPro)
         }

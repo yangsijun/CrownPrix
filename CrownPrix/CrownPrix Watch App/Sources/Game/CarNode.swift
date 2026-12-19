@@ -1,5 +1,12 @@
 import SpriteKit
 
+extension CarStyle {
+    /// What races and previews use.
+    static var active: CarStyle {
+        saved.allowed(isPro: ProStore.isProCached)
+    }
+}
+
 final class CarNode: SKShapeNode {
     // SKShapeNode's initializers are nonisolated; match them so the
     // inherited path initializers stay available.
