@@ -29,6 +29,7 @@ PLAYERS = [
     "도토리 레이서", "PitLaneCat", "KiwiCorner", "Marisol", "BrakeLate", "小熊快跑", "TinyTorque", "NeonPaddock",
     "Juniper9", "感觉良好", "SlipstreamSue", "OldTownGT",
 ]
+CAR = {"body": "red", "helmet": "yellow", "livery": "stripe", "accent": "white", "number": 71}
 ANALYSIS_TRACK = "spa"
 
 # GameConfig values
@@ -159,6 +160,7 @@ def main() -> None:
             "times": [round(float(t), 3) for t in times],
             "xs": [round(float(x), 1) for x in reached[:, 0]],
             "ys": [round(float(y), 1) for y in reached[:, 1]],
+            "car": CAR,
         })
 
     # Result screen: a lap that has just taken the record on this circuit.
@@ -178,12 +180,12 @@ def main() -> None:
                 "time": round(float(c[: int(progress * len(c))].sum()) * full, 3), "sectors": sectors}
 
     grid = race("monza", 0, 0, 0, 0, [])
-    grid["lights"] = 4
+    grid["lights"] = 3  # the camera is still close to the car
     watch = {
         "recent": ["monaco", "silverstone", "suzuka"],
         "bestTimes": {t: mine(t)[1] for t in ids},
         "ranks": {t: mine(t)[0] for t in ids},
-        "car": {"body": "red", "helmet": "yellow", "livery": "stripe", "accent": "white", "number": 71},
+        "car": CAR,
         "result": {
             "trackId": res, "lapTime": lap, "sectorTimes": [s1, s2, round(lap - s1 - s2, 3)],
             "sectorColors": ["purple", "purple", "green"],
