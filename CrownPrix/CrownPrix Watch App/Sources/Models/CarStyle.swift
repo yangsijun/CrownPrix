@@ -122,6 +122,15 @@ struct CarStyle: Equatable {
         ), changedAt: time)
     }
 
+    /// Where the number sits along the car, between the cockpit and the front wheels.
+    static let numberX: CGFloat = 1.1
+
+    /// The stripe runs nose to engine cover and breaks around the number,
+    /// which would be lost on a stripe of its own colour.
+    var stripeSpans: [ClosedRange<CGFloat>] {
+        number == nil ? [-5.5...6] : [-5.5...(-1.5), 2.3...6]
+    }
+
     /// Light bodies need dark numbers.
     var numberColor: Color { body.needsDarkCheckmark ? .black : .white }
 

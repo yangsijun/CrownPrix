@@ -57,23 +57,32 @@ struct CarPreviewView: View {
             context.fill(skRect(5.5, -3.0, 0.8, 6.0), with: .color(wingColor))
 
             if style.livery == .stripe {
-                context.fill(skRect(-5.5, -0.3, 11.5, 0.6), with: .color(style.accent.swiftUIColor))
+                for span in style.stripeSpans {
+                    context.fill(skRect(span.lowerBound, -0.3, span.upperBound - span.lowerBound, 0.6), with: .color(style.accent.swiftUIColor))
+                }
             }
 
-            // Cockpit
+            // Cockpit opening, then the helmet in it
             let cc = pt(-1.5, 0)
-            let r = 1.0 * scale
-            context.fill(
-                Path(ellipseIn: CGRect(x: cc.x - r, y: cc.y - r, width: r * 2, height: r * 2)),
-                with: .color(style.helmet.swiftUIColor)
-            )
+            for (radius, color) in [(1.1, HelmetColor.standard.swiftUIColor), (0.8, style.helmet.swiftUIColor)] {
+                let r = radius * scale
+                context.fill(
+                    Path(ellipseIn: CGRect(x: cc.x - r, y: cc.y - r, width: r * 2, height: r * 2)),
+                    with: .color(color)
+                )
+            }
 
             if let number = style.number {
-                context.draw(
+                // Upside down, as in CarNode.
+                var flipped = context
+                let at = pt(CarStyle.numberX, 0)
+                flipped.translateBy(x: at.x, y: at.y)
+                flipped.rotate(by: .degrees(180))
+                flipped.draw(
                     Text("\(number)")
                         .font(.system(size: 1.8 * scale, weight: .bold, design: .rounded))
                         .foregroundStyle(style.numberColor),
-                    at: pt(-3.6, 0)
+                    at: .zero
                 )
             }
         }
