@@ -2,6 +2,8 @@ import SwiftUI
 
 struct ResultView: View {
     let data: RaceCompletionData
+    /// This lap's score submission; the board is read once it ends.
+    var pendingSubmission: Task<Void, Never>? = nil
     var onRetry: () -> Void
     var onBackToTracks: () -> Void
     var onShowLeaderboard: (() -> Void)? = nil
@@ -12,8 +14,9 @@ struct ResultView: View {
 
     private var previousBest: TimeInterval? { data.previousBestLapTime }
 
-    init(data: RaceCompletionData, onRetry: @escaping () -> Void, onBackToTracks: @escaping () -> Void, onShowLeaderboard: (() -> Void)? = nil, previewGlobalBest: TimeInterval? = nil) {
+    init(data: RaceCompletionData, pendingSubmission: Task<Void, Never>? = nil, onRetry: @escaping () -> Void, onBackToTracks: @escaping () -> Void, onShowLeaderboard: (() -> Void)? = nil, previewGlobalBest: TimeInterval? = nil) {
         self.data = data
+        self.pendingSubmission = pendingSubmission
         self.onRetry = onRetry
         self.onBackToTracks = onBackToTracks
         self.onShowLeaderboard = onShowLeaderboard
@@ -145,11 +148,22 @@ struct ResultView: View {
         guard let track = TrackRegistry.track(byId: data.trackId) else { return }
         // No local isAuthenticated gate: the watch's auth flag can lag the
         // phone's, and the phone already reports failures via WCError.loadFailed.
-        // Our own submission races this read (both start when the result screen
-        // appears), and reading a board GC hasn't settled yet can fail — retry
-        // briefly instead of giving up on the first miss.
-        for attempt in 0..<4 {
-            if attempt > 0 { try? await Task.sleep(for: .seconds(1.5)) }
+        // This read used to race our own submission and gave up for good
+        // after four tries over six seconds, so P1 could never appear. The rankings screen, which waits for the
+        // submission first, showed it at once. Wait the same way (capped, as
+        // a slow reply can take minutes), then keep trying for about a minute.
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { await pendingSubmission?.value }
+            group.addTask { try? await Task.sleep(for: .seconds(8)) }
+            await group.next()
+            group.cancelAll()
+        }
+        let delays: [Duration] = [.seconds(1), .seconds(2), .seconds(3), .seconds(5), .seconds(8), .seconds(12), .seconds(15), .seconds(15)]
+        for attempt in 0...delays.count {
+            if attempt > 0 {
+                try? await Task.sleep(for: delays[attempt - 1])
+                if Task.isCancelled { return }
+            }
             guard let lb = try? await GameCenterManager.shared.loadLeaderboard(
                 leaderboardId: track.leaderboardId, topCount: 1
             ) else { continue }

@@ -60,7 +60,15 @@ struct ContentView: View {
         case .race(let trackId):
             RaceView(
                 trackId: trackId,
-                onLapComplete: { data in screen = .result(data: data) },
+                onLapComplete: { data in
+                    // Submitted once per lap here: the result screen appears
+                    // again when the player comes back from its rankings.
+                    lastResultData = data
+                    scoreSubmissionTask = Task {
+                        try? await GameCenterManager.shared.submitScore(trackId: data.trackId, lapTime: data.lapTime)
+                    }
+                    screen = .result(data: data)
+                },
                 onDNF: { screen = .trackSelect }
             )
             .onAppear { PersistenceManager.noteRecentTrack(trackId) }
@@ -68,6 +76,7 @@ struct ContentView: View {
         case .result(let data):
             ResultView(
                 data: data,
+                pendingSubmission: scoreSubmissionTask,
                 onRetry: { screen = .race(trackId: data.trackId) },
                 onBackToTracks: {
                     rankRefresh = data
@@ -79,12 +88,6 @@ struct ContentView: View {
                     }
                 }
             )
-            .onAppear {
-                lastResultData = data
-                scoreSubmissionTask = Task {
-                    try? await GameCenterManager.shared.submitScore(trackId: data.trackId, lapTime: data.lapTime)
-                }
-            }
 
         case .trackLeaderboard(let trackId, let trackName):
             if let track = TrackRegistry.track(byId: trackId) {
