@@ -124,33 +124,15 @@ final class GameCenterManager: ObservableObject {
             let reply = try await sendMessageWithTimeout(["type": "syncTrackBests", "trackId": trackId])
             print("[GC] syncTrackBests reply for \(trackId): lapTime=\(reply["lapTime"] ?? "nil"), sectors=\(reply["sectorTimes"] ?? "nil")")
             // Values: > 0 our server record, 0 confirmed no entry, < 0 load failed.
-            // The server is authoritative — see the merge rules in syncBestTimes.
-            if let lapTime = reply["lapTime"] as? Double {
-                if lapTime > 0 {
-                    let serverMs = Self.gcMs(lapTime)
-                    let localBest = PersistenceManager.getBestTime(trackId: trackId)
-                    let deletedServerSide = PersistenceManager.uploadedLapMs(trackId: trackId).map { serverMs > $0 } ?? false
-                    if deletedServerSide || localBest == nil || lapTime < localBest! {
-                        PersistenceManager.forceSetBestTime(trackId: trackId, time: lapTime)
-                    }
-                    PersistenceManager.setUploadedLapMs(trackId: trackId, ms: serverMs)
-                } else if lapTime == 0, PersistenceManager.uploadedLapMs(trackId: trackId) != nil {
-                    PersistenceManager.clearBestTime(trackId: trackId)
-                }
+            // The server is authoritative — see the merge rules in RecordSync.
+            // This sync only reads: a local record the server lacks is left
+            // for the full sync to upload.
+            if let lapTime = reply["lapTime"] as? Double, lapTime >= 0 {
+                _ = applyLap(trackId: trackId, server: lapTime > 0 ? lapTime : nil)
             }
             if let sectors = reply["sectorTimes"] as? [Double] {
-                for (i, raw) in sectors.prefix(3).enumerated() {
-                    if raw > 0 {
-                        let serverMs = Self.gcMs(raw)
-                        let local = PersistenceManager.getBestSectorTimes(trackId: trackId)[i]
-                        let deletedServerSide = PersistenceManager.uploadedSectorMs(trackId: trackId, sector: i).map { serverMs > $0 } ?? false
-                        if deletedServerSide || local == nil || raw < local! {
-                            PersistenceManager.forceSetBestSectorTime(trackId: trackId, sector: i, time: raw)
-                        }
-                        PersistenceManager.setUploadedSectorMs(trackId: trackId, sector: i, ms: serverMs)
-                    } else if raw == 0, PersistenceManager.uploadedSectorMs(trackId: trackId, sector: i) != nil {
-                        PersistenceManager.clearBestSectorTime(trackId: trackId, sector: i)
-                    }
+                for (i, raw) in sectors.prefix(3).enumerated() where raw >= 0 {
+                    _ = applySector(trackId: trackId, sector: i, server: raw > 0 ? raw : nil)
                 }
             }
         } catch {
@@ -176,36 +158,54 @@ final class GameCenterManager: ObservableObject {
         }
 
         // gcTime 0 is GameKit's phantom "no entry" localPlayerEntry — never persist it.
-        for (trackId, gcTime) in gcTimes where gcTime > 0 && !TrackRegistry.isDevelopmentTrack(trackId) {
-            let serverMs = Self.gcMs(gcTime)
-            let localBest = PersistenceManager.getBestTime(trackId: trackId)
-
-            if let uploaded = PersistenceManager.uploadedLapMs(trackId: trackId), serverMs > uploaded {
-                // The server reports a slower time than we confirmed-uploaded:
-                // our faster record was deleted there (cheat cleanup). Server
-                // wins — adopt its time and never re-upload the local copy.
-                PersistenceManager.forceSetBestTime(trackId: trackId, time: gcTime)
-                PersistenceManager.setUploadedLapMs(trackId: trackId, ms: serverMs)
-                continue
-            }
-            PersistenceManager.setUploadedLapMs(trackId: trackId, ms: serverMs)
-            if localBest == nil || gcTime < localBest! {
-                PersistenceManager.forceSetBestTime(trackId: trackId, time: gcTime)
-            } else if let local = localBest, Self.submittedMs(local) < serverMs {
-                // A local improvement that never reached the server.
+        var reported: [(String, TimeInterval?)] = gcTimes.filter { $0.value > 0 }.map { ($0.key, $0.value) }
+        reported += noEntry.map { ($0, nil) }
+        for (trackId, server) in reported where !TrackRegistry.isDevelopmentTrack(trackId) {
+            if applyLap(trackId: trackId, server: server) == .upload,
+               let local = PersistenceManager.getBestTime(trackId: trackId) {
                 try? await submitScore(trackId: trackId, lapTime: local)
             }
         }
+    }
 
-        for trackId in noEntry where !TrackRegistry.isDevelopmentTrack(trackId) {
-            if PersistenceManager.uploadedLapMs(trackId: trackId) != nil {
-                // We confirmed a record on the server before and now it's gone —
-                // deleted server-side. Drop the local copy instead of re-uploading.
-                PersistenceManager.clearBestTime(trackId: trackId)
-            } else if let local = PersistenceManager.getBestTime(trackId: trackId) {
-                try? await submitScore(trackId: trackId, lapTime: local)
-            }
+    /// Applies the server's lap record (nil: confirmed no entry) to local
+    /// storage by the rules in RecordSync, and returns what was decided.
+    /// Uploading is left to the caller.
+    private func applyLap(trackId: String, server: TimeInterval?) -> RecordSync {
+        let action = RecordSync.decide(
+            local: PersistenceManager.getBestTime(trackId: trackId),
+            server: server,
+            uploadedMs: PersistenceManager.uploadedLapMs(trackId: trackId),
+            uploadedAt: PersistenceManager.lapUploadedAt(trackId: trackId)
+        )
+        if action == .wait {
+            print("[GC] \(trackId) lap: server not caught up with our submission yet")
+            return action
         }
+        if let server { PersistenceManager.setUploadedLapMs(trackId: trackId, ms: Self.gcMs(server)) }
+        switch action {
+        case .adopt: PersistenceManager.forceSetBestTime(trackId: trackId, time: server!)
+        case .clear: PersistenceManager.clearBestTime(trackId: trackId)
+        case .wait, .keep, .upload: break
+        }
+        return action
+    }
+
+    private func applySector(trackId: String, sector i: Int, server: TimeInterval?) -> RecordSync {
+        let action = RecordSync.decide(
+            local: PersistenceManager.getBestSectorTimes(trackId: trackId)[i],
+            server: server,
+            uploadedMs: PersistenceManager.uploadedSectorMs(trackId: trackId, sector: i),
+            uploadedAt: PersistenceManager.sectorUploadedAt(trackId: trackId, sector: i)
+        )
+        if action == .wait { return action }
+        if let server { PersistenceManager.setUploadedSectorMs(trackId: trackId, sector: i, ms: Self.gcMs(server)) }
+        switch action {
+        case .adopt: PersistenceManager.forceSetBestSectorTime(trackId: trackId, sector: i, time: server!)
+        case .clear: PersistenceManager.clearBestSectorTime(trackId: trackId, sector: i)
+        case .wait, .keep, .upload: break
+        }
+        return action
     }
 
     /// Server-authoritative sector merge. Per-sector values from the phone:
@@ -225,27 +225,9 @@ final class GameCenterManager: ObservableObject {
             let localTimes = PersistenceManager.getBestSectorTimes(trackId: trackId)
             var toUpload: [TimeInterval?] = [nil, nil, nil]
 
-            for (i, raw) in gcSectors.prefix(3).enumerated() {
-                if raw > 0 {
-                    let serverMs = Self.gcMs(raw)
-                    if let uploaded = PersistenceManager.uploadedSectorMs(trackId: trackId, sector: i), serverMs > uploaded {
-                        // Our faster sector was deleted server-side — adopt the server's.
-                        PersistenceManager.forceSetBestSectorTime(trackId: trackId, sector: i, time: raw)
-                        PersistenceManager.setUploadedSectorMs(trackId: trackId, sector: i, ms: serverMs)
-                        continue
-                    }
-                    PersistenceManager.setUploadedSectorMs(trackId: trackId, sector: i, ms: serverMs)
-                    if localTimes[i] == nil || raw < localTimes[i]! {
-                        PersistenceManager.forceSetBestSectorTime(trackId: trackId, sector: i, time: raw)
-                    } else if let local = localTimes[i], Self.submittedMs(local) < serverMs {
-                        toUpload[i] = local
-                    }
-                } else if raw == 0 {
-                    if PersistenceManager.uploadedSectorMs(trackId: trackId, sector: i) != nil {
-                        PersistenceManager.clearBestSectorTime(trackId: trackId, sector: i)
-                    } else if let local = localTimes[i] {
-                        toUpload[i] = local
-                    }
+            for (i, raw) in gcSectors.prefix(3).enumerated() where raw >= 0 {
+                if applySector(trackId: trackId, sector: i, server: raw > 0 ? raw : nil) == .upload {
+                    toUpload[i] = localTimes[i]
                 }
             }
 

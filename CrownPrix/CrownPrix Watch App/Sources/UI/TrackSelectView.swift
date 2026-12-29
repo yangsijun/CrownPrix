@@ -296,19 +296,33 @@ struct TrackSelectView: View {
         }
     }
 
-    /// Reads the player's rank on one board. With `lapTime`, retries a few
-    /// times while Game Center has not caught up with that score yet.
+    /// Waits between reads of a board that has not caught up with a just
+    /// submitted score: Game Center can take well over the 6 s the old four
+    /// tries covered, about a minute in all here.
+    static let catchUpDelays: [Duration] = [.seconds(2), .seconds(3), .seconds(5), .seconds(8), .seconds(12), .seconds(15), .seconds(15)]
+
+    /// Reads the player's rank on one board. With `lapTime`, keeps reading
+    /// while Game Center has not caught up with that score yet, and keeps the
+    /// cached rank on screen until it has.
     private func refreshRank(_ meta: TrackMetadata, expecting lapTime: TimeInterval? = nil) async {
-        let attempts = lapTime == nil ? 1 : 4
-        for attempt in 0..<attempts {
-            if attempt > 0 { try? await Task.sleep(for: .seconds(2)) }
+        let delays = lapTime == nil ? [] : Self.catchUpDelays
+        for attempt in 0...delays.count {
+            if attempt > 0 {
+                try? await Task.sleep(for: delays[attempt - 1])
+                if Task.isCancelled { return }
+            }
             // A failed load keeps the cached rank rather than blanking it.
             guard let data = try? await GameCenterManager.shared
-                .loadLeaderboard(leaderboardId: meta.leaderboardId, topCount: 1) else { return }
-            let rank = data.localPlayer?.rank
-            localRanks[meta.id] = rank
-            PersistenceManager.setCachedRank(rank, trackId: meta.id)
-            guard let lapTime, (data.localPlayer?.lapTime ?? .infinity) > lapTime else { return }
+                .loadLeaderboard(leaderboardId: meta.leaderboardId, topCount: 1) else { continue }
+            let caughtUp = lapTime.map { (data.localPlayer?.lapTime ?? .infinity) <= $0 } ?? true
+            // A stale answer would replace the cached rank with the old one,
+            // or remove it on a first lap.
+            if caughtUp || attempt == delays.count {
+                let rank = data.localPlayer?.rank
+                localRanks[meta.id] = rank
+                PersistenceManager.setCachedRank(rank, trackId: meta.id)
+            }
+            if caughtUp { return }
         }
     }
 

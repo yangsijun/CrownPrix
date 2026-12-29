@@ -76,6 +76,12 @@ enum PersistenceManager {
     /// After a confirmed submission: GC keeps the best score, so merge with min.
     static func recordUploadedLap(trackId: String, ms: Int) {
         setUploadedLapMs(trackId: trackId, ms: min(uploadedLapMs(trackId: trackId) ?? Int.max, ms))
+        UserDefaults.standard.set(Date(), forKey: "uploadedAt.\(trackId)")
+    }
+
+    /// When a lap submission was last confirmed; see RecordSync.catchUpWindow.
+    static func lapUploadedAt(trackId: String) -> Date? {
+        UserDefaults.standard.object(forKey: "uploadedAt.\(trackId)") as? Date
     }
 
     static func uploadedSectorMs(trackId: String, sector: Int) -> Int? {
@@ -88,12 +94,18 @@ enum PersistenceManager {
 
     static func recordUploadedSector(trackId: String, sector: Int, ms: Int) {
         setUploadedSectorMs(trackId: trackId, sector: sector, ms: min(uploadedSectorMs(trackId: trackId, sector: sector) ?? Int.max, ms))
+        UserDefaults.standard.set(Date(), forKey: "uploadedSectorAt.\(trackId).\(sector)")
+    }
+
+    static func sectorUploadedAt(trackId: String, sector: Int) -> Date? {
+        UserDefaults.standard.object(forKey: "uploadedSectorAt.\(trackId).\(sector)") as? Date
     }
 
     /// Server-side deletion: drop the local record and its sync state together.
     static func clearBestTime(trackId: String) {
         UserDefaults.standard.removeObject(forKey: "bestTime.\(trackId)")
         UserDefaults.standard.removeObject(forKey: "uploadedMs.\(trackId)")
+        UserDefaults.standard.removeObject(forKey: "uploadedAt.\(trackId)")
         LapTraceStore.removeFastest(trackId: trackId)
         print("[Persist] cleared lap record for \(trackId) (deleted server-side)")
     }
@@ -101,6 +113,7 @@ enum PersistenceManager {
     static func clearBestSectorTime(trackId: String, sector: Int) {
         UserDefaults.standard.removeObject(forKey: "bestSector.\(trackId).\(sector)")
         UserDefaults.standard.removeObject(forKey: "uploadedSectorMs.\(trackId).\(sector)")
+        UserDefaults.standard.removeObject(forKey: "uploadedSectorAt.\(trackId).\(sector)")
         print("[Persist] cleared sector \(sector) record for \(trackId) (deleted server-side)")
     }
 
@@ -140,9 +153,11 @@ enum PersistenceManager {
         for track in TrackRegistry.allTracks {
             UserDefaults.standard.removeObject(forKey: "bestTime.\(track.id)")
             UserDefaults.standard.removeObject(forKey: "uploadedMs.\(track.id)")
+            UserDefaults.standard.removeObject(forKey: "uploadedAt.\(track.id)")
             for i in 0..<3 {
                 UserDefaults.standard.removeObject(forKey: "bestSector.\(track.id).\(i)")
                 UserDefaults.standard.removeObject(forKey: "uploadedSectorMs.\(track.id).\(i)")
+                UserDefaults.standard.removeObject(forKey: "uploadedSectorAt.\(track.id).\(i)")
             }
         }
         print("[Persist] cleared all local records (account change)")
