@@ -100,7 +100,7 @@ struct TrackSelectView: View {
                                 .foregroundStyle(.yellow)
                             if let rank = localRanks[metadata.id] {
                                 Text("P\(rank)")
-                                    .foregroundStyle(rankColor(for: rank))
+                                    .foregroundStyle(Self.rankColor(for: rank))
                             }
                         } else {
                             Text("—")
@@ -173,7 +173,7 @@ struct TrackSelectView: View {
                     if let rank = localRanks[metadata.id] {
                         Text("P\(rank)")
                             .font(.system(.caption2, design: .monospaced))
-                            .foregroundStyle(rankColor(for: rank))
+                            .foregroundStyle(Self.rankColor(for: rank))
                     }
                 } else {
                     Text("—")
@@ -326,7 +326,7 @@ struct TrackSelectView: View {
         }
     }
 
-    private func rankColor(for rank: Int) -> Color {
+    static func rankColor(for rank: Int) -> Color {
         switch rank {
         case 1: return Color(red: 0.7, green: 0.3, blue: 1.0)
         case 2, 3: return .green

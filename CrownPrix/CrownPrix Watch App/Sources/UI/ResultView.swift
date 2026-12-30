@@ -11,6 +11,8 @@ struct ResultView: View {
     @State private var savedRecord = false
     @State private var globalBestTime: TimeInterval?
     @State private var isGlobalFastest = false
+    @State private var myRank: Int?
+    @State private var playerCount = 0
 
     private var previousBest: TimeInterval? { data.previousBestLapTime }
 
@@ -88,6 +90,12 @@ struct ResultView: View {
     @ViewBuilder
     private var recordSection: some View {
         VStack(spacing: 4) {
+            if let rank = myRank {
+                Text(playerCount > 0 ? "P\(rank) of \(playerCount)" : "P\(rank)")
+                    .font(.system(size: 13, weight: .bold, design: .monospaced))
+                    .foregroundStyle(TrackSelectView.rankColor(for: rank))
+            }
+
             if let globalBest = globalBestTime {
                 HStack(spacing: 4) {
                     Text("P1: \(TimeFormatter.format(globalBest))")
@@ -167,11 +175,20 @@ struct ResultView: View {
             guard let lb = try? await GameCenterManager.shared.loadLeaderboard(
                 leaderboardId: track.leaderboardId, topCount: 1
             ) else { continue }
+            // Show P1 from the first answer, but keep reading until the board
+            // holds this lap (or a faster one of ours): until then the rank
+            // is the old one, or missing on a first lap.
             let p1 = lb.topEntries.first
             globalBestTime = p1?.lapTime
             isGlobalFastest = data.isFastestLap(p1: p1)
-            print("[Result] \(data.trackId) lap=\(data.lapTime) p1=\(p1.map { "\($0.lapTime) own=\($0.isLocalPlayer)" } ?? "empty") previousBest=\(data.previousBestLapTime.map { "\($0)" } ?? "nil") fastest=\(isGlobalFastest)")
-            return
+            let caughtUp = (lb.localPlayer?.lapTime ?? .infinity) <= data.lapTime
+            print("[Result] \(data.trackId) lap=\(data.lapTime) p1=\(p1.map { "\($0.lapTime) own=\($0.isLocalPlayer)" } ?? "empty") rank=\(lb.localPlayer.map { "\($0.rank)" } ?? "nil") caughtUp=\(caughtUp) fastest=\(isGlobalFastest)")
+            if caughtUp, let rank = lb.localPlayer?.rank {
+                myRank = rank
+                playerCount = lb.totalPlayerCount
+                PersistenceManager.setCachedRank(rank, trackId: data.trackId)
+                return
+            }
         }
     }
 }
