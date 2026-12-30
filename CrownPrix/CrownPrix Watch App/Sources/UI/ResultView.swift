@@ -156,37 +156,38 @@ struct ResultView: View {
         guard let track = TrackRegistry.track(byId: data.trackId) else { return }
         // No local isAuthenticated gate: the watch's auth flag can lag the
         // phone's, and the phone already reports failures via WCError.loadFailed.
-        // This read used to race our own submission and gave up for good
-        // after four tries over six seconds, so P1 could never appear. The rankings screen, which waits for the
-        // submission first, showed it at once. Wait the same way (capped, as
-        // a slow reply can take minutes), then keep trying for about a minute.
-        await withTaskGroup(of: Void.self) { group in
-            group.addTask { await pendingSubmission?.value }
-            group.addTask { try? await Task.sleep(for: .seconds(8)) }
-            await group.next()
-            group.cancelAll()
-        }
+        // The rank is worked out from the other players' times, so the first
+        // read needs no wait for Game Center to show this lap. Only a lap
+        // below the entries read waits for the submission, then for the board
+        // to catch up, for about a minute.
+        let depth = LeaderboardData.placementDepth
         let delays: [Duration] = [.seconds(1), .seconds(2), .seconds(3), .seconds(5), .seconds(8), .seconds(12), .seconds(15), .seconds(15)]
         for attempt in 0...delays.count {
+            if attempt == 1 {
+                // Capped, as a slow reply can take minutes.
+                await withTaskGroup(of: Void.self) { group in
+                    group.addTask { await pendingSubmission?.value }
+                    group.addTask { try? await Task.sleep(for: .seconds(8)) }
+                    await group.next()
+                    group.cancelAll()
+                }
+            }
             if attempt > 0 {
                 try? await Task.sleep(for: delays[attempt - 1])
                 if Task.isCancelled { return }
             }
             guard let lb = try? await GameCenterManager.shared.loadLeaderboard(
-                leaderboardId: track.leaderboardId, topCount: 1
+                leaderboardId: track.leaderboardId, topCount: depth
             ) else { continue }
-            // Show P1 from the first answer, but keep reading until the board
-            // holds this lap (or a faster one of ours): until then the rank
-            // is the old one, or missing on a first lap.
             let p1 = lb.topEntries.first
             globalBestTime = p1?.lapTime
             isGlobalFastest = data.isFastestLap(p1: p1)
-            let caughtUp = (lb.localPlayer?.lapTime ?? .infinity) <= data.lapTime
-            print("[Result] \(data.trackId) lap=\(data.lapTime) p1=\(p1.map { "\($0.lapTime) own=\($0.isLocalPlayer)" } ?? "empty") rank=\(lb.localPlayer.map { "\($0.rank)" } ?? "nil") caughtUp=\(caughtUp) fastest=\(isGlobalFastest)")
-            if caughtUp, let rank = lb.localPlayer?.rank {
-                myRank = rank
-                playerCount = lb.totalPlayerCount
-                PersistenceManager.setCachedRank(rank, trackId: data.trackId)
+            let placement = lb.placement(of: data.lapTime, fetched: depth)
+            print("[Result] \(data.trackId) lap=\(data.lapTime) p1=\(p1.map { "\($0.lapTime) own=\($0.isLocalPlayer)" } ?? "empty") placement=\(placement.map { "\($0.rank)/\($0.players)" } ?? "nil") fastest=\(isGlobalFastest)")
+            if let placement {
+                myRank = placement.rank
+                playerCount = placement.players
+                PersistenceManager.setCachedRank(placement.rank, trackId: data.trackId)
                 return
             }
         }

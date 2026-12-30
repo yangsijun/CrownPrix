@@ -4,7 +4,8 @@ struct TrackSelectView: View {
     var onTrackSelected: (TrackMetadata) -> Void
     var onBack: (() -> Void)? = nil
     /// The race just finished, if the player came here from its result:
-    /// that track's rank is read only after its score submission ends.
+    /// when that lap cannot be placed at once, its rank is read again after
+    /// its score submission ends.
     var pendingSubmission: Task<Void, Never>? = nil
     var submittedTrackId: String? = nil
     var submittedLapTime: TimeInterval? = nil
@@ -288,10 +289,7 @@ struct TrackSelectView: View {
             if let trackId = submittedTrackId, let meta = tracks.first(where: { $0.id == trackId }) {
                 let submission = pendingSubmission
                 let lapTime = submittedLapTime
-                group.addTask {
-                    await submission?.value
-                    await refreshRank(meta, expecting: lapTime)
-                }
+                group.addTask { await refreshRank(meta, expecting: lapTime, after: submission) }
             }
         }
     }
@@ -304,21 +302,34 @@ struct TrackSelectView: View {
     /// Reads the player's rank on one board. With `lapTime`, keeps reading
     /// while Game Center has not caught up with that score yet, and keeps the
     /// cached rank on screen until it has.
-    private func refreshRank(_ meta: TrackMetadata, expecting lapTime: TimeInterval? = nil) async {
+    private func refreshRank(_ meta: TrackMetadata, expecting lapTime: TimeInterval? = nil, after submission: Task<Void, Never>? = nil) async {
         let delays = lapTime == nil ? [] : Self.catchUpDelays
         for attempt in 0...delays.count {
+            if attempt == 1 {
+                // Capped, as a slow reply can take minutes.
+                await withTaskGroup(of: Void.self) { group in
+                    group.addTask { await submission?.value }
+                    group.addTask { try? await Task.sleep(for: .seconds(8)) }
+                    await group.next()
+                    group.cancelAll()
+                }
+            }
             if attempt > 0 {
                 try? await Task.sleep(for: delays[attempt - 1])
                 if Task.isCancelled { return }
             }
             // A failed load keeps the cached rank rather than blanking it.
+            let depth = lapTime == nil ? 1 : LeaderboardData.placementDepth
             guard let data = try? await GameCenterManager.shared
-                .loadLeaderboard(leaderboardId: meta.leaderboardId, topCount: 1) else { continue }
-            let caughtUp = lapTime.map { (data.localPlayer?.lapTime ?? .infinity) <= $0 } ?? true
+                .loadLeaderboard(leaderboardId: meta.leaderboardId, topCount: depth) else { continue }
+            // A new lap is placed among the other players' times, which needs
+            // no wait for Game Center to show it.
+            let placement = lapTime.flatMap { data.placement(of: $0, fetched: depth) }
+            let caughtUp = lapTime == nil || placement != nil
             // A stale answer would replace the cached rank with the old one,
             // or remove it on a first lap.
             if caughtUp || attempt == delays.count {
-                let rank = data.localPlayer?.rank
+                let rank = placement?.rank ?? data.localPlayer?.rank
                 localRanks[meta.id] = rank
                 PersistenceManager.setCachedRank(rank, trackId: meta.id)
             }

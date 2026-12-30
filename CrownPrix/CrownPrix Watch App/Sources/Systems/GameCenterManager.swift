@@ -23,6 +23,30 @@ struct LeaderboardData {
     let totalPlayerCount: Int
 }
 
+extension LeaderboardData {
+    /// Entries read when placing a lap without waiting for Game Center.
+    static let placementDepth = 100
+
+    /// Where `lapTime` stands on this board, worked out from the other
+    /// players' times, so it is known before Game Center shows the score
+    /// (which can take a minute). Nil when the lap falls below the `fetched`
+    /// entries read and the board has not caught up with it yet.
+    func placement(of lapTime: TimeInterval, fetched: Int) -> (rank: Int, players: Int)? {
+        let lapMs = Int(lapTime * 1000)
+        func ms(_ time: TimeInterval) -> Int { Int((time * 1000).rounded()) }
+        // The board already holds this lap, or a faster one of ours.
+        if let local = localPlayer, ms(local.lapTime) <= lapMs {
+            return (local.rank, totalPlayerCount)
+        }
+        let others = topEntries.filter { !$0.isLocalPlayer }
+        // A tie ranks behind the earlier score, which is theirs.
+        let ahead = others.filter { ms($0.lapTime) <= lapMs }.count
+        guard ahead < others.count || topEntries.count < fetched else { return nil }
+        let players = totalPlayerCount + (localPlayer == nil ? 1 : 0)
+        return (ahead + 1, max(players, ahead + 1))
+    }
+}
+
 final class GameCenterManager: ObservableObject {
     static let shared = GameCenterManager()
     @Published var isAuthenticated: Bool = false
