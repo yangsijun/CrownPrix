@@ -1,6 +1,6 @@
 # What ship.py reads. Everything else is derived.
 # One store at the repo root; `project:` is the dir holding CrownPrix.xcodeproj.
-version: "3.0.0"
+version: "3.0.1"
 
 app:
   ios:
